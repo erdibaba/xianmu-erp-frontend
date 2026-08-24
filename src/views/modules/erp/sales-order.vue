@@ -68,13 +68,14 @@
       </el-form-item>
       <el-form-item>
         <el-date-picker
+          class="sale-order-date-range"
           v-model="queryForm.contractSignDateRange"
           type="daterange"
           value-format="yyyy-MM-dd"
           range-separator="至"
           start-placeholder="签订开始日期"
           end-placeholder="签订结束日期"
-          style="width: 260px;">
+          style="width: 300px;">
         </el-date-picker>
       </el-form-item>
       <el-form-item>
@@ -839,6 +840,14 @@ export default {
 </script>
 
 <style scoped>
+.sale-order-date-range /deep/ .el-range-separator {
+  box-sizing: content-box;
+  flex: 0 0 24px;
+  width: 24px;
+  padding: 0 2px;
+  text-align: center;
+}
+
 .sale-order-table /deep/ .el-table__header .cell,
 .sale-order-table /deep/ .el-table__body .cell {
   overflow: hidden;
