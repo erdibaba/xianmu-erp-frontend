@@ -62,11 +62,12 @@
         </template>
       </el-table-column>
       <el-table-column label="累计利息" width="140" align="right"><template slot-scope="scope">{{ money(scope.row.totalInterestAmount) }}</template></el-table-column>
-      <el-table-column fixed="right" label="操作" width="260" align="center">
+      <el-table-column fixed="right" label="操作" width="330" align="center">
         <template slot-scope="scope">
           <el-button type="text" size="small" @click="openDetail(scope.row.id)">还款明细</el-button>
           <el-button v-if="scope.row.status !== 1 && isAuth('erp:funderloan:update')" type="text" size="small" @click="openExtendDueDate(scope.row)">延期</el-button>
           <el-button v-if="scope.row.status !== 1 && isAuth('erp:funderloan:update')" type="text" size="small" @click="openRepayment(scope.row)">新增还款</el-button>
+          <el-button v-if="scope.row.status !== 1 && isAuth('erp:funderloan:update')" type="text" size="small" @click="openPartialRedemption(scope.row)">部分赎回</el-button>
         </template>
       </el-table-column>
     </el-table>
@@ -103,7 +104,7 @@
         <el-table-column prop="lineNo" label="序号" width="60" align="center"></el-table-column>
         <el-table-column prop="repaymentNo" label="还款编号" min-width="190"></el-table-column>
         <el-table-column prop="repaymentSource" label="来源" width="100">
-          <template slot-scope="scope">{{ scope.row.repaymentSource === 'BATCH' ? '出库批次' : (scope.row.repaymentSource === 'SALE_ORDER' ? '销售合同' : '手工') }}</template>
+          <template slot-scope="scope">{{ scope.row.repaymentSource === 'BATCH' ? '出库批次' : (scope.row.repaymentSource === 'SALE_ORDER' ? '销售合同' : (scope.row.repaymentSource === 'PARTIAL_REDEMPTION' ? '部分赎回' : '手工')) }}</template>
         </el-table-column>
         <el-table-column prop="outboundBatchNo" label="出库批次" min-width="140"></el-table-column>
         <el-table-column prop="repaymentDate" label="还款日期" width="120"></el-table-column>
@@ -201,6 +202,94 @@
       <span slot="footer">
         <el-button @click="repaymentVisible = false">取消</el-button>
         <el-button type="primary" :loading="submitLoading" @click="confirmRepayment()">确认还款</el-button>
+      </span>
+    </el-dialog>
+
+    <el-dialog title="部分赎回" :visible.sync="partialRedemptionVisible" width="94%" top="4vh" custom-class="partial-redemption-dialog" :close-on-click-modal="false">
+      <div v-loading="partialRedemptionLoading" element-loading-text="正在加载部分赎回数据...">
+        <el-alert title="先选择要赎回的可售库存或已占用未出库库存，再选择赎回后仓库和货权主体。确认后将同步库存货权、销售占用货源和贷款剩余本金。" type="info" :closable="false"></el-alert>
+        <el-form label-width="120px" class="partial-redemption-form">
+          <el-row :gutter="16">
+            <el-col :span="6"><el-form-item label="贷款编号"><el-input :value="partialLoan.loanNo" disabled></el-input></el-form-item></el-col>
+            <el-col :span="6"><el-form-item label="确认函合同号"><el-input :value="partialLoan.confirmContractNo" disabled></el-input></el-form-item></el-col>
+            <el-col :span="6"><el-form-item label="资方"><el-input :value="partialLoan.funderName" disabled></el-input></el-form-item></el-col>
+            <el-col :span="6"><el-form-item label="剩余本金"><el-input :value="money(partialLoan.remainingPrincipal)" disabled></el-input></el-form-item></el-col>
+            <el-col :span="6"><el-form-item label="结算日期" required><el-date-picker v-model="partialRedemptionForm.settlementDate" type="date" value-format="yyyy-MM-dd" style="width:100%"></el-date-picker></el-form-item></el-col>
+            <el-col :span="6"><el-form-item label="赎回后仓库" required><el-select v-model="partialRedemptionForm.targetWarehouseId" filterable style="width:100%" @change="partialWarehouseChange"><el-option v-for="item in partialWarehouseOptions" :key="item.id" :label="item.warehouseName" :value="item.id"></el-option></el-select></el-form-item></el-col>
+            <el-col :span="6"><el-form-item label="赎回后货权" required><el-select v-model="partialRedemptionForm.targetOwnershipEntityId" filterable style="width:100%" @change="partialOwnershipChange"><el-option v-for="item in partialOwnershipOptions" :key="item.id" :label="item.entityName" :value="item.id"></el-option></el-select></el-form-item></el-col>
+            <el-col :span="3" v-if="partialRedemptionForm.ruleType === 'WANXIANG'"><el-form-item label="扫码费"><el-switch v-model="partialIncludeCodeScanFee" active-text="计算" inactive-text="不计算"></el-switch></el-form-item></el-col>
+            <el-col :span="3" v-if="partialRedemptionForm.ruleType === 'WANXIANG'"><el-form-item label="额外仓储天数"><el-input-number v-model="partialRedemptionForm.extraStorageDays" :min="0" :precision="0" :controls="false" style="width:100%"></el-input-number></el-form-item></el-col>
+          </el-row>
+        </el-form>
+
+        <div class="partial-section-title">选择赎回库存</div>
+        <el-table ref="partialCandidateTable" :data="partialCandidateList" border stripe height="300" @selection-change="partialSelectionChange">
+          <el-table-column type="selection" width="48" fixed="left"></el-table-column>
+          <el-table-column label="库存状态" width="115"><template slot-scope="scope"><el-tag :type="scope.row.stockSourceType === 'OCCUPIED' ? 'warning' : 'success'" size="small">{{ scope.row.stockSourceType === 'OCCUPIED' ? '已占用未出库' : '可售库存' }}</el-tag></template></el-table-column>
+          <el-table-column prop="saleOrderNo" label="占用销售单" min-width="150" show-overflow-tooltip></el-table-column>
+          <el-table-column prop="productCode" label="产品编码" width="110"></el-table-column>
+          <el-table-column prop="marketCirculationName" label="市场流通名称" min-width="170" show-overflow-tooltip></el-table-column>
+          <el-table-column prop="sourceWarehouseName" label="来源仓库" min-width="160" show-overflow-tooltip></el-table-column>
+          <el-table-column prop="containerNo" label="柜号" min-width="135"></el-table-column>
+          <el-table-column prop="factoryNo" label="厂号" width="90"></el-table-column>
+          <el-table-column prop="productionDate" label="生产日期" width="115"></el-table-column>
+          <el-table-column prop="expiryDate" label="过期日期" width="115"></el-table-column>
+          <el-table-column label="可赎回箱数" width="115" align="right"><template slot-scope="scope">{{ boxText(scope.row.redeemableBoxes) }}</template></el-table-column>
+          <el-table-column label="可赎回重量KG" width="130" align="right"><template slot-scope="scope">{{ number6(scope.row.redeemableWeightKg) }}</template></el-table-column>
+          <el-table-column label="本次赎回箱数" width="140"><template slot-scope="scope"><el-input-number v-model="scope.row.redeemBoxes" :min="0" :max="Number(scope.row.redeemableBoxes || 0)" :precision="0" :controls="false" size="small" style="width:115px"></el-input-number></template></el-table-column>
+          <el-table-column label="本次赎回重量KG" width="155"><template slot-scope="scope"><el-input-number v-model="scope.row.redeemWeightKg" :min="0" :max="Number(scope.row.redeemableWeightKg || 0)" :precision="6" :controls="false" size="small" style="width:130px"></el-input-number></template></el-table-column>
+        </el-table>
+        <div class="partial-action-row"><span>已选择 {{ partialSelectedItems.length }} 条</span><el-button type="primary" plain @click="calculatePartialRedemption">计算赎回费用</el-button></div>
+
+        <el-row :gutter="16" class="partial-summary">
+          <el-col :span="4"><div>赎回箱数<strong>{{ boxText(partialRedemptionForm.totalBoxes) }}</strong></div></el-col>
+          <el-col :span="4"><div>赎回重量KG<strong>{{ number6(partialRedemptionForm.totalWeightKg) }}</strong></div></el-col>
+          <el-col :span="4"><div>系统还本<strong>{{ money(partialRedemptionForm.systemPrincipalAmount) }}</strong></div></el-col>
+          <el-col :span="4"><div>利息/资金成本<strong>{{ money(partialRedemptionForm.interestAmount) }}</strong></div></el-col>
+          <el-col :span="4"><div>仓储及其他费用<strong>{{ money(partialOtherFees) }}</strong></div></el-col>
+          <el-col :span="4"><div>预计支付<strong>{{ money(partialRedemptionForm.expectedPaymentAmount) }}</strong></div></el-col>
+        </el-row>
+        <el-form label-width="120px">
+          <el-row :gutter="16">
+            <el-col v-if="partialRedemptionForm.ruleType !== 'WANXIANG'" :span="8"><el-form-item label="本次还本金额" required><el-input-number v-model="partialRedemptionForm.principalAmount" :min="0" :max="Number(partialLoan.remainingPrincipal || 0)" :precision="2" :controls="false" style="width:100%"></el-input-number></el-form-item></el-col>
+            <el-col :span="16"><el-form-item label="备注"><el-input v-model="partialRedemptionForm.remark" maxlength="500"></el-input></el-form-item></el-col>
+          </el-row>
+        </el-form>
+
+        <div class="partial-section-title">打款凭证（支持多张）</div>
+        <el-upload action="#" multiple :show-file-list="false" :http-request="recognizePartialVoucher" accept=".jpg,.jpeg,.png,.jfif,.bmp,.pdf">
+          <el-button type="primary" plain :loading="partialVoucherLoading">上传并识别凭证</el-button>
+        </el-upload>
+        <div class="bank-voucher-tip">{{ bankVoucherSupportTip }}</div>
+        <el-table :data="partialRedemptionForm.voucherList" border style="margin-top:8px" max-height="210">
+          <el-table-column type="index" label="序号" width="60" align="center"></el-table-column>
+          <el-table-column prop="fileName" label="文件" min-width="180" show-overflow-tooltip></el-table-column>
+          <el-table-column prop="payerName" label="付款人" min-width="150" show-overflow-tooltip></el-table-column>
+          <el-table-column prop="payeeName" label="收款人" min-width="150" show-overflow-tooltip></el-table-column>
+          <el-table-column label="识别金额" width="130" align="right"><template slot-scope="scope">{{ money(scope.row.recognizedAmount) }}</template></el-table-column>
+          <el-table-column label="确认金额" width="150"><template slot-scope="scope"><el-input-number v-model="scope.row.confirmedAmount" :min="0" :precision="2" :controls="false" size="small" style="width:125px"></el-input-number></template></el-table-column>
+          <el-table-column label="打款日期" width="155"><template slot-scope="scope"><el-date-picker v-model="scope.row.paymentDate" type="date" value-format="yyyy-MM-dd" size="small" style="width:135px"></el-date-picker></template></el-table-column>
+          <el-table-column prop="bankSerialNo" label="流水号" min-width="150" show-overflow-tooltip></el-table-column>
+          <el-table-column label="操作" width="70" align="center"><template slot-scope="scope"><el-button type="text" size="small" @click="removePartialVoucher(scope.$index)">删除</el-button></template></el-table-column>
+        </el-table>
+
+        <div class="partial-section-title history-title">历史部分赎回</div>
+        <el-table :data="partialHistoryList" border max-height="180">
+          <el-table-column prop="redemptionNo" label="赎回单号" min-width="170"></el-table-column>
+          <el-table-column prop="settlementDate" label="结算日期" width="115"></el-table-column>
+          <el-table-column prop="targetWarehouseName" label="赎回后仓库" min-width="150"></el-table-column>
+          <el-table-column prop="targetOwnershipName" label="赎回后货权" min-width="170"></el-table-column>
+          <el-table-column label="赎回箱数" width="100" align="right"><template slot-scope="scope">{{ boxText(scope.row.totalBoxes) }}</template></el-table-column>
+          <el-table-column label="赎回重量KG" width="120" align="right"><template slot-scope="scope">{{ number6(scope.row.totalWeightKg) }}</template></el-table-column>
+          <el-table-column label="还本金额" width="120" align="right"><template slot-scope="scope">{{ money(scope.row.principalAmount) }}</template></el-table-column>
+          <el-table-column label="状态" width="90" align="center"><template slot-scope="scope"><el-tag :type="scope.row.status === 1 ? 'success' : 'info'" size="small">{{ scope.row.status === 1 ? '已确认' : '草稿' }}</el-tag></template></el-table-column>
+          <el-table-column label="操作" width="80" align="center"><template slot-scope="scope"><el-button v-if="scope.row.status !== 1" type="text" size="small" @click="editPartialDraft(scope.row)">继续编辑</el-button></template></el-table-column>
+        </el-table>
+      </div>
+      <span slot="footer">
+        <el-button @click="partialRedemptionVisible = false">关闭</el-button>
+        <el-button :loading="partialSubmitLoading" @click="savePartialRedemptionDraft">保存草稿</el-button>
+        <el-button type="primary" :loading="partialSubmitLoading" @click="confirmPartialRedemption">确认赎回</el-button>
       </span>
     </el-dialog>
 
@@ -481,6 +570,36 @@ const emptyBatchSettlement = () => ({
   itemList: []
 })
 
+const emptyPartialRedemption = loanId => ({
+  id: null,
+  loanId,
+  settlementDate: new Date().toISOString().slice(0, 10),
+  targetWarehouseId: null,
+  targetWarehouseName: '',
+  targetOwnershipEntityId: null,
+  targetOwnershipName: '',
+  ruleType: '',
+  includeCodeScanFee: 0,
+  extraStorageDays: 0,
+  totalBoxes: 0,
+  totalWeightKg: 0,
+  systemPrincipalAmount: 0,
+  principalAmount: 0,
+  interestAmount: 0,
+  storageFeeAmount: 0,
+  codeScanFeeAmount: 0,
+  stampTaxAmount: 0,
+  depositAmount: 0,
+  taxAdjustAmount: 0,
+  grossWeightFeeAmount: 0,
+  otherFeeAmount: 0,
+  expectedPaymentAmount: 0,
+  confirmedPaymentAmount: 0,
+  remark: '',
+  itemList: [],
+  voucherList: []
+})
+
 export default {
   data () {
     return {
@@ -495,6 +614,18 @@ export default {
       repaymentVisible: false,
       activeLoan: {},
       repaymentForm: emptyRepayment(null),
+      partialRedemptionVisible: false,
+      partialRedemptionLoading: false,
+      partialVoucherLoading: false,
+      partialVoucherPending: 0,
+      partialSubmitLoading: false,
+      partialLoan: {},
+      partialRedemptionForm: emptyPartialRedemption(null),
+      partialCandidateList: [],
+      partialSelectedItems: [],
+      partialHistoryList: [],
+      partialWarehouseOptions: [],
+      partialOwnershipOptions: [],
       bankVoucherSupportTip: '支持浦发银行、建设银行、工商银行、兴业银行、农发行电子回单样本，支持 PDF / JPG / PNG，识别后请核对金额和日期。',
       recognizeLoading: false,
       submitLoading: false,
@@ -542,6 +673,14 @@ export default {
     }
   },
   computed: {
+    partialIncludeCodeScanFee: {
+      get () { return Number(this.partialRedemptionForm.includeCodeScanFee || 0) === 1 },
+      set (value) { this.partialRedemptionForm.includeCodeScanFee = value ? 1 : 0 }
+    },
+    partialOtherFees () {
+      const f = this.partialRedemptionForm
+      return Number(f.storageFeeAmount || 0) + Number(f.codeScanFeeAmount || 0) + Number(f.stampTaxAmount || 0) - Number(f.depositAmount || 0) + Number(f.taxAdjustAmount || 0) + Number(f.grossWeightFeeAmount || 0) + Number(f.otherFeeAmount || 0)
+    },
     batchSettlementDialogTitle () {
       return this.settlementMode === 'SALE_ORDER' ? '客户一次性付款还款' : '按出库批次还款'
     },
@@ -844,6 +983,253 @@ export default {
       this.repaymentVisible = true
       this.$nextTick(() => this.$refs.repaymentForm && this.$refs.repaymentForm.clearValidate())
     },
+    boxText (value) {
+      const number = Number(value || 0)
+      return Number.isInteger(number) ? String(number) : number.toFixed(3)
+    },
+    openPartialRedemption (loan) {
+      this.partialLoan = Object.assign({}, loan)
+      this.partialRedemptionForm = emptyPartialRedemption(loan.id)
+      this.partialCandidateList = []
+      this.partialSelectedItems = []
+      this.partialHistoryList = []
+      this.partialRedemptionVisible = true
+      this.loadPartialRedemptionData()
+    },
+    loadPartialRedemptionData () {
+      this.partialRedemptionLoading = true
+      const loanId = this.partialLoan.id
+      const candidates = this.$http({
+        url: this.$http.adornUrl(`/erp/funder-finance/loan/partial-redemption/candidates/${loanId}`),
+        method: 'get',
+        params: this.$http.adornParams()
+      })
+      const history = this.$http({
+        url: this.$http.adornUrl(`/erp/funder-finance/loan/partial-redemption/list/${loanId}`),
+        method: 'get',
+        params: this.$http.adornParams()
+      })
+      const warehouses = this.partialWarehouseOptions.length ? Promise.resolve(null) : this.$http({
+        url: this.$http.adornUrl('/erp/warehouse/select'), method: 'get'
+      })
+      const ownerships = this.partialOwnershipOptions.length ? Promise.resolve(null) : this.$http({
+        url: this.$http.adornUrl('/erp/internalentity/select'), method: 'get'
+      })
+      Promise.all([candidates, history, warehouses, ownerships]).then(results => {
+        const candidateData = results[0] && results[0].data
+        const historyData = results[1] && results[1].data
+        if (!candidateData || candidateData.code !== 0) throw new Error((candidateData && candidateData.msg) || '获取可赎回库存失败')
+        if (!historyData || historyData.code !== 0) throw new Error((historyData && historyData.msg) || '获取赎回记录失败')
+        this.partialCandidateList = (candidateData.list || []).map(item => Object.assign({}, item, {
+          redeemBoxes: Number(item.redeemableBoxes || 0),
+          redeemWeightKg: Number(item.redeemableWeightKg || 0)
+        }))
+        this.partialHistoryList = historyData.list || []
+        if (results[2] && results[2].data) this.partialWarehouseOptions = results[2].data.list || []
+        if (results[3] && results[3].data) this.partialOwnershipOptions = results[3].data.list || []
+      }).catch(error => {
+        this.$message.error(error.message || '加载部分赎回数据失败')
+      }).finally(() => {
+        this.partialRedemptionLoading = false
+      })
+    },
+    partialSelectionChange (rows) {
+      this.partialSelectedItems = rows || []
+    },
+    partialCandidateKey (item) {
+      return [item.stockSourceType || 'AVAILABLE', item.saleOrderItemId, item.sourceAdjustmentItemId, item.sourceInboundItemId, item.sourcePackingItemId, item.sourceBatchId].join(':')
+    },
+    partialWarehouseChange (id) {
+      const item = this.partialWarehouseOptions.find(row => Number(row.id) === Number(id))
+      this.partialRedemptionForm.targetWarehouseName = item ? item.warehouseName : ''
+    },
+    partialOwnershipChange (id) {
+      const item = this.partialOwnershipOptions.find(row => Number(row.id) === Number(id))
+      this.partialRedemptionForm.targetOwnershipName = item ? item.entityName : ''
+    },
+    buildPartialRedemptionRequest () {
+      return Object.assign({}, this.partialRedemptionForm, {
+        loanId: this.partialLoan.id,
+        itemList: this.partialSelectedItems.map(item => Object.assign({}, item)),
+        voucherList: (this.partialRedemptionForm.voucherList || []).map(item => Object.assign({}, item))
+      })
+    },
+    validatePartialRedemption (confirming) {
+      if (!this.partialRedemptionForm.settlementDate) {
+        this.$message.error('请选择结算日期')
+        return false
+      }
+      if (!this.partialSelectedItems.length) {
+        this.$message.error('请至少选择一条赎回库存')
+        return false
+      }
+      const invalidItem = this.partialSelectedItems.find(item => Number(item.redeemBoxes || 0) <= 0 || Number(item.redeemWeightKg || 0) <= 0)
+      if (invalidItem) {
+        this.$message.error('本次赎回箱数和重量必须大于0')
+        return false
+      }
+      if (!confirming) return true
+      if (!this.partialRedemptionForm.targetWarehouseId || !this.partialRedemptionForm.targetOwnershipEntityId) {
+        this.$message.error('请选择赎回后仓库和货权主体')
+        return false
+      }
+      if (this.partialRedemptionForm.ruleType !== 'WANXIANG' && Number(this.partialRedemptionForm.principalAmount || 0) <= 0) {
+        this.$message.error('请输入本次还本金额')
+        return false
+      }
+      if (!(this.partialRedemptionForm.voucherList || []).length) {
+        this.$message.error('请至少上传一张打款凭证')
+        return false
+      }
+      const invalidVoucher = this.partialRedemptionForm.voucherList.find(item => !item.paymentDate || Number(item.confirmedAmount || 0) <= 0)
+      if (invalidVoucher) {
+        this.$message.error('每张凭证都必须维护确认金额和打款日期')
+        return false
+      }
+      return true
+    },
+    calculatePartialRedemption () {
+      if (!this.validatePartialRedemption(false)) return Promise.resolve(false)
+      this.partialRedemptionLoading = true
+      return this.$http({
+        url: this.$http.adornUrl('/erp/funder-finance/loan/partial-redemption/calculate'),
+        method: 'post',
+        data: this.$http.adornData(this.buildPartialRedemptionRequest())
+      }).then(({ data }) => {
+        if (!data || data.code !== 0) throw new Error((data && data.msg) || '计算部分赎回失败')
+        const calculated = data.redemption || {}
+        const vouchers = this.partialRedemptionForm.voucherList || []
+        this.partialRedemptionForm = Object.assign(emptyPartialRedemption(this.partialLoan.id), this.partialRedemptionForm, calculated, { voucherList: vouchers })
+        return true
+      }).catch(error => {
+        this.$message.error(error.message || '计算部分赎回失败')
+        return false
+      }).finally(() => {
+        this.partialRedemptionLoading = false
+      })
+    },
+    recognizePartialVoucher (request) {
+      const formData = new FormData()
+      formData.append('file', request.file)
+      this.partialVoucherPending += 1
+      this.partialVoucherLoading = true
+      const loading = this.$loading({ lock: true, text: '正在识别并归档部分赎回打款凭证...' })
+      this.$http({
+        url: this.$http.adornUrl('/erp/funder-finance/voucher/recognize'),
+        method: 'post',
+        data: formData,
+        headers: { 'Content-Type': 'multipart/form-data' },
+        timeout: 1000 * 60 * 15
+      }).then(({ data }) => {
+        if (!data || data.code !== 0) throw new Error((data && data.msg) || '凭证识别失败')
+        const voucher = data.voucher || {}
+        this.partialRedemptionForm.voucherList.push({
+          recognizedAmount: Number(voucher.recognizedAmount || 0),
+          confirmedAmount: Number(voucher.recognizedAmount || 0),
+          paymentDate: voucher.paymentDate || this.partialRedemptionForm.settlementDate,
+          payerName: voucher.payerName || '',
+          payeeName: voucher.payeeName || '',
+          bankSerialNo: voucher.bankSerialNo || voucher.serialNo || '',
+          filePath: voucher.filePath || '',
+          fileName: voucher.fileName || request.file.name,
+          rawText: voucher.rawText || ''
+        })
+        this.$message.success('凭证识别完成，请核对金额和日期')
+      }).catch(error => {
+        this.$message.error(error.message || '凭证识别请求失败')
+      }).finally(() => {
+        this.partialVoucherPending = Math.max(0, this.partialVoucherPending - 1)
+        this.partialVoucherLoading = this.partialVoucherPending > 0
+        loading.close()
+      })
+    },
+    removePartialVoucher (index) {
+      this.partialRedemptionForm.voucherList.splice(index, 1)
+    },
+    savePartialRedemptionDraft () {
+      if (!this.validatePartialRedemption(false)) return
+      this.partialSubmitLoading = true
+      const loading = this.$loading({ lock: true, text: '正在保存部分赎回草稿...' })
+      this.calculatePartialRedemption().then(success => {
+        if (!success) return null
+        return this.$http({
+          url: this.$http.adornUrl('/erp/funder-finance/loan/partial-redemption/draft'),
+          method: 'post',
+          data: this.$http.adornData(this.buildPartialRedemptionRequest())
+        })
+      }).then(response => {
+        if (!response) return
+        const data = response.data
+        if (!data || data.code !== 0) throw new Error((data && data.msg) || '保存部分赎回草稿失败')
+        this.partialRedemptionForm.id = data.redemption && data.redemption.id
+        this.$message.success('部分赎回草稿已保存')
+        return this.refreshPartialHistory()
+      }).catch(error => this.$message.error(error.message || '保存部分赎回草稿失败')).finally(() => {
+        this.partialSubmitLoading = false
+        loading.close()
+      })
+    },
+    confirmPartialRedemption () {
+      if (!this.validatePartialRedemption(true)) return
+      this.$confirm('确认后将立即调整库存仓库和货权、同步销售占用货源，并减少贷款剩余本金，且不能修改。是否继续？', '确认部分赎回', { type: 'warning' }).then(() => {
+        this.partialSubmitLoading = true
+        const loading = this.$loading({ lock: true, text: '正在确认部分赎回并更新库存...' })
+        this.calculatePartialRedemption().then(success => {
+          if (!success || !this.validatePartialRedemption(true)) return null
+          return this.$http({
+            url: this.$http.adornUrl('/erp/funder-finance/loan/partial-redemption/confirm'),
+            method: 'post',
+            data: this.$http.adornData(this.buildPartialRedemptionRequest())
+          })
+        }).then(response => {
+          if (!response) return
+          const data = response.data
+          if (!data || data.code !== 0) throw new Error((data && data.msg) || '确认部分赎回失败')
+          this.$message.success('部分赎回已确认，库存、货权和贷款本金已同步更新')
+          this.partialRedemptionVisible = false
+          this.getDataList()
+        }).catch(error => this.$message.error(error.message || '确认部分赎回失败')).finally(() => {
+          this.partialSubmitLoading = false
+          loading.close()
+        })
+      }).catch(() => {})
+    },
+    refreshPartialHistory () {
+      return this.$http({
+        url: this.$http.adornUrl(`/erp/funder-finance/loan/partial-redemption/list/${this.partialLoan.id}`),
+        method: 'get',
+        params: this.$http.adornParams()
+      }).then(({ data }) => {
+        if (data && data.code === 0) this.partialHistoryList = data.list || []
+      })
+    },
+    editPartialDraft (row) {
+      this.partialRedemptionLoading = true
+      this.$http({
+        url: this.$http.adornUrl(`/erp/funder-finance/loan/partial-redemption/info/${row.id}`),
+        method: 'get',
+        params: this.$http.adornParams()
+      }).then(({ data }) => {
+        if (!data || data.code !== 0) throw new Error((data && data.msg) || '加载部分赎回草稿失败')
+        const draft = data.redemption || {}
+        this.partialRedemptionForm = Object.assign(emptyPartialRedemption(this.partialLoan.id), draft)
+        const selectedKeys = new Set((draft.itemList || []).map(item => this.partialCandidateKey(item)))
+        const draftMap = {}
+        ;(draft.itemList || []).forEach(item => { draftMap[this.partialCandidateKey(item)] = item })
+        this.$nextTick(() => {
+          this.partialCandidateList.forEach(candidate => {
+            const saved = draftMap[this.partialCandidateKey(candidate)]
+            if (saved) {
+              candidate.redeemBoxes = Number(saved.redeemBoxes || 0)
+              candidate.redeemWeightKg = Number(saved.redeemWeightKg || 0)
+            }
+            this.$refs.partialCandidateTable.toggleRowSelection(candidate, selectedKeys.has(this.partialCandidateKey(candidate)))
+          })
+        })
+      }).catch(error => this.$message.error(error.message || '加载部分赎回草稿失败')).finally(() => {
+        this.partialRedemptionLoading = false
+      })
+    },
     openBatchSettlement () {
       this.settlementMode = 'BATCH'
       this.batchSettlementForm = Object.assign(emptyBatchSettlement(), { settlementSource: 'BATCH' })
@@ -1125,4 +1511,13 @@ export default {
 .settlement-price-explain { line-height: 22px; color: #303133; word-break: break-all; }
 /deep/ .batch-settlement-dialog .el-dialog__body { max-height: calc(100vh - 190px); overflow-y: auto; padding-bottom: 12px; }
 .batch-settlement-item-table { margin-top: 4px; }
+.partial-redemption-form { margin-top: 16px; }
+.partial-section-title { margin: 16px 0 10px; padding-left: 10px; border-left: 3px solid #17b3a3; font-size: 15px; font-weight: 700; color: #303133; }
+.partial-action-row { display: flex; align-items: center; justify-content: space-between; margin-top: 10px; color: #606266; }
+.partial-summary { margin: 14px 0; }
+.partial-summary .el-col > div { min-height: 64px; padding: 10px 12px; border: 1px solid #e5eaf0; border-radius: 5px; background: #f8fbfb; color: #606266; }
+.partial-summary strong { display: block; margin-top: 6px; color: #17b3a3; font-size: 16px; }
+.history-title { margin-top: 18px; }
+/deep/ .partial-redemption-dialog .el-dialog__body { max-height: calc(100vh - 150px); overflow-y: auto; padding-top: 10px; }
+/deep/ .partial-redemption-dialog .el-dialog__footer { border-top: 1px solid #ebeef5; padding-top: 12px; }
 </style>
