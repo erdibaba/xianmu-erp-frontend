@@ -1721,6 +1721,9 @@
           <template slot-scope="scope">{{ formatDateOnly(scope.row.expiryDate) }}</template>
         </el-table-column>
         <el-table-column prop="availableBoxes" label="可售箱数" width="85" align="right"></el-table-column>
+        <el-table-column label="可售重量KG" width="105" align="right">
+          <template slot-scope="scope">{{ formatNumber(scope.row.availableWeightKg, 3) }}</template>
+        </el-table-column>
         <el-table-column label="本次销售箱数" width="125">
           <template slot-scope="scope">
             <el-input-number
@@ -1732,7 +1735,22 @@
               :step="0.125"
               size="mini"
               style="width: 100%;"
-              @change="spotPricingBoxesChange">
+              @change="spotPricingBoxesChange(scope.row)">
+            </el-input-number>
+          </template>
+        </el-table-column>
+        <el-table-column label="本次销售重量KG" width="135">
+          <template slot-scope="scope">
+            <el-input-number
+              v-model="scope.row.contractQuantityKg"
+              :controls="false"
+              :min="0"
+              :max="scope.row.availableWeightKg || 999999999"
+              :precision="3"
+              :step="0.001"
+              size="mini"
+              style="width: 100%;"
+              @change="spotPricingWeightChange(scope.row)">
             </el-input-number>
           </template>
         </el-table-column>
@@ -1753,9 +1771,10 @@
             v-model="spotPricingForm.expectedWeightKg"
             :controls="false"
             :min="0.01"
-            :precision="2"
+            :precision="3"
             placeholder="请输入预计重量"
-            style="width: calc(100% - 138px);">
+            style="width: calc(100% - 138px);"
+            @change="spotPricingExpectedWeightChange">
           </el-input-number>
           <el-button size="small" style="width: 128px; margin-left: 6px;" @click="convertSpotWeightToBoxes">按重量换算箱数</el-button>
           <div class="spot-pricing-tip">系统已按当前库存单箱重量自动计算，可根据实际销售情况修改。</div>
@@ -3892,13 +3911,16 @@ export default {
         productionDate: lot.productionDate || '',
         expiryDate: lot.expiryDate || '',
         availableBoxes: Number(lot.availableBoxes || 0),
+        availableWeightKg: Number(lot.availableWeightKg || 0),
         boxes: Number(lot.availableBoxes || 0),
         estimatedUnitWeightKg: this.spotCandidateUnitWeight(lot),
+        contractQuantityKg: Number((this.spotCandidateUnitWeight(lot) * Number(lot.availableBoxes || 0)).toFixed(3)),
+        _weightEdited: false,
         _contract: contract,
         _lot: lot,
         _allocationRow: null
       }))
-      const expectedWeight = detailRows.reduce((sum, item) => sum + Number(item.estimatedUnitWeightKg || 0) * Number(item.boxes || 0), 0)
+      const expectedWeight = detailRows.reduce((sum, item) => sum + Number(item.contractQuantityKg || 0), 0)
       this.spotPricingMode = 'ADD'
       this.spotPricingCandidates = selectable
       this.spotPricingRows = []
@@ -3909,7 +3931,8 @@ export default {
         productName: first.productName,
         marketCirculationName: first.marketCirculationName,
         salePriceKg: this.existingSpotSalePrice(first),
-        expectedWeightKg: Number(expectedWeight.toFixed(2)),
+        expectedWeightKg: Number(expectedWeight.toFixed(3)),
+        _expectedWeightTouched: false,
         selectedBoxes: Number(detailRows.reduce((sum, item) => sum + Number(item.boxes || 0), 0).toFixed(3))
       }
       this.spotPricingDialogVisible = true
@@ -3927,8 +3950,11 @@ export default {
         productionDate: item.productionDate || '',
         expiryDate: item.expiryDate || '',
         availableBoxes: Number(item.availableBoxes || item.boxes || 0),
+        availableWeightKg: Number(item.availableWeightKg || 0),
         boxes: Number(item.boxes || 0),
         estimatedUnitWeightKg: Number(item.estimatedUnitWeightKg || 0),
+        contractQuantityKg: Number(item.contractQuantityKg || 0),
+        _weightEdited: false,
         _contract: null,
         _lot: null,
         _allocationRow: item
@@ -3939,18 +3965,37 @@ export default {
         productName: row.productName,
         marketCirculationName: row.marketCirculationName,
         salePriceKg: this.salePriceProvided(row.salePriceKg) ? Number(row.salePriceKg) : null,
-        expectedWeightKg: Number(rows.reduce((sum, item) => sum + Number(item.contractQuantityKg || 0), 0).toFixed(2)),
+        expectedWeightKg: Number(rows.reduce((sum, item) => sum + Number(item.contractQuantityKg || 0), 0).toFixed(3)),
+        _expectedWeightTouched: false,
         selectedBoxes: Number(rows.reduce((sum, item) => sum + Number(item.boxes || 0), 0).toFixed(3))
       }
       this.spotPricingDialogVisible = true
     },
-    spotPricingBoxesChange () {
+    spotPricingBoxesChange (changedRow) {
       const detailRows = this.spotPricingDetailRows || []
+      if (changedRow) {
+        const unitWeight = Number(changedRow.estimatedUnitWeightKg || 0) ||
+          (Number(changedRow.availableBoxes || 0) > 0 ? Number(changedRow.availableWeightKg || 0) / Number(changedRow.availableBoxes) : 0)
+        changedRow.contractQuantityKg = Number((unitWeight * Number(changedRow.boxes || 0)).toFixed(3))
+        changedRow._weightEdited = false
+      }
       this.spotPricingForm.selectedBoxes = Number(detailRows.reduce((sum, item) => sum + Number(item.boxes || 0), 0).toFixed(3))
+      this.syncSpotPricingExpectedWeight()
+    },
+    spotPricingWeightChange (changedRow) {
+      if (changedRow) changedRow._weightEdited = true
+      this.syncSpotPricingExpectedWeight()
+    },
+    spotPricingExpectedWeightChange () {
+      if (this.spotPricingForm) this.spotPricingForm._expectedWeightTouched = true
+    },
+    syncSpotPricingExpectedWeight () {
+      const detailRows = this.spotPricingDetailRows || []
       const expectedWeight = detailRows.reduce((sum, item) => {
-        return sum + Number(item.estimatedUnitWeightKg || 0) * Number(item.boxes || 0)
+        return sum + Number(item.contractQuantityKg || 0)
       }, 0)
-      this.spotPricingForm.expectedWeightKg = Number(expectedWeight.toFixed(2))
+      this.spotPricingForm.expectedWeightKg = Number(expectedWeight.toFixed(3))
+      this.spotPricingForm._expectedWeightTouched = false
     },
     convertSpotWeightToBoxes () {
       const rows = this.spotPricingDetailRows || []
@@ -3969,7 +4014,9 @@ export default {
         const availableBoxes = Number(row.availableBoxes || 0)
         const boxes = Math.min(availableBoxes, remainingWeight / unitWeight)
         row.boxes = Number(Math.max(0, boxes).toFixed(3))
-        remainingWeight = Math.max(0, remainingWeight - row.boxes * unitWeight)
+        row.contractQuantityKg = Number((row.boxes * unitWeight).toFixed(3))
+        row._weightEdited = false
+        remainingWeight = Math.max(0, remainingWeight - row.contractQuantityKg)
       })
       this.spotPricingForm.selectedBoxes = Number(rows.reduce((sum, row) => sum + Number(row.boxes || 0), 0).toFixed(3))
       if (remainingWeight > 0.01) {
@@ -4029,6 +4076,7 @@ export default {
           const added = this.appendSpotLot(detail._contract, detail._lot)
           if (added) {
             added.boxes = Number(detail.boxes || 0)
+            added.contractQuantityKg = Number(detail.contractQuantityKg || 0)
             rows.push(added)
           }
         })
@@ -4040,6 +4088,7 @@ export default {
           .filter(item => removedRows.indexOf(item) < 0)
         rows = selectedDetailRows.map(detail => {
           detail._allocationRow.boxes = Number(detail.boxes || 0)
+          detail._allocationRow.contractQuantityKg = Number(detail.contractQuantityKg || 0)
           return detail._allocationRow
         })
       }
@@ -4049,7 +4098,9 @@ export default {
         return
       }
       rows.forEach(item => { item.salePriceKg = salePrice })
-      this.distributeSpotWeight(rows, expectedWeight)
+      if (this.spotPricingForm._expectedWeightTouched) {
+        this.distributeSpotWeight(rows, expectedWeight)
+      }
       this.$set(this.dataForm, 'allocationItemList', (this.dataForm.allocationItemList || []).slice())
       this.spotAllocationTableVersion++
       this.rebuildSpotProductSummary()
