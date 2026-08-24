@@ -217,8 +217,8 @@
             <el-col :span="6"><el-form-item label="结算日期" required><el-date-picker v-model="partialRedemptionForm.settlementDate" type="date" value-format="yyyy-MM-dd" style="width:100%"></el-date-picker></el-form-item></el-col>
             <el-col :span="6"><el-form-item label="赎回后仓库" required><el-select v-model="partialRedemptionForm.targetWarehouseId" filterable style="width:100%" @change="partialWarehouseChange"><el-option v-for="item in partialWarehouseOptions" :key="item.id" :label="item.warehouseName" :value="item.id"></el-option></el-select></el-form-item></el-col>
             <el-col :span="6"><el-form-item label="赎回后货权" required><el-select v-model="partialRedemptionForm.targetOwnershipEntityId" filterable style="width:100%" @change="partialOwnershipChange"><el-option v-for="item in partialOwnershipOptions" :key="item.id" :label="item.entityName" :value="item.id"></el-option></el-select></el-form-item></el-col>
-            <el-col :span="3" v-if="partialRedemptionForm.ruleType === 'WANXIANG'"><el-form-item label="扫码费"><el-switch v-model="partialIncludeCodeScanFee" active-text="计算" inactive-text="不计算"></el-switch></el-form-item></el-col>
-            <el-col :span="3" v-if="partialRedemptionForm.ruleType === 'WANXIANG'"><el-form-item label="额外仓储天数"><el-input-number v-model="partialRedemptionForm.extraStorageDays" :min="0" :precision="0" :controls="false" style="width:100%"></el-input-number></el-form-item></el-col>
+            <el-col :span="6" v-if="partialRedemptionForm.ruleType === 'WANXIANG'"><el-form-item label="是否计算扫码费" class="partial-scan-fee-item"><el-switch v-model="partialIncludeCodeScanFee" active-text="计算" inactive-text="不计算"></el-switch></el-form-item></el-col>
+            <el-col :span="6" v-if="partialRedemptionForm.ruleType === 'WANXIANG'"><el-form-item label="额外仓储天数"><el-input-number v-model="partialRedemptionForm.extraStorageDays" :min="0" :precision="0" :controls="false" style="width:100%"></el-input-number></el-form-item></el-col>
           </el-row>
         </el-form>
 
@@ -274,7 +274,7 @@
         </el-table>
 
         <div class="partial-section-title history-title">历史部分赎回</div>
-        <el-table :data="partialHistoryList" border max-height="180">
+        <el-table :data="partialHistoryList" border max-height="260">
           <el-table-column prop="redemptionNo" label="赎回单号" min-width="170"></el-table-column>
           <el-table-column prop="settlementDate" label="结算日期" width="115"></el-table-column>
           <el-table-column prop="targetWarehouseName" label="赎回后仓库" min-width="150"></el-table-column>
@@ -282,6 +282,21 @@
           <el-table-column label="赎回箱数" width="100" align="right"><template slot-scope="scope">{{ boxText(scope.row.totalBoxes) }}</template></el-table-column>
           <el-table-column label="赎回重量KG" width="120" align="right"><template slot-scope="scope">{{ number6(scope.row.totalWeightKg) }}</template></el-table-column>
           <el-table-column label="还本金额" width="120" align="right"><template slot-scope="scope">{{ money(scope.row.principalAmount) }}</template></el-table-column>
+          <el-table-column label="利息/资金成本" width="130" align="right"><template slot-scope="scope">{{ money(scope.row.interestAmount) }}</template></el-table-column>
+          <el-table-column label="仓储及其他费用" width="140" align="right"><template slot-scope="scope">{{ money(partialHistoryOtherFees(scope.row)) }}</template></el-table-column>
+          <el-table-column label="是否计算扫码费" width="130" align="center"><template slot-scope="scope"><el-tag :type="Number(scope.row.includeCodeScanFee || 0) === 1 ? 'success' : 'info'" size="small">{{ Number(scope.row.includeCodeScanFee || 0) === 1 ? '计算' : '不计算' }}</el-tag></template></el-table-column>
+          <el-table-column prop="remark" label="备注" min-width="180" show-overflow-tooltip></el-table-column>
+          <el-table-column label="识别凭证" min-width="210">
+            <template slot-scope="scope">
+              <div v-if="scope.row.voucherList && scope.row.voucherList.length" class="partial-history-vouchers">
+                <span v-for="(voucher, voucherIndex) in scope.row.voucherList" :key="voucher.id || voucherIndex" class="partial-history-voucher">
+                  <el-button type="text" size="small" @click="previewPartialVoucher(voucher)">预览{{ scope.row.voucherList.length > 1 ? voucherIndex + 1 : '' }}</el-button>
+                  <el-button type="text" size="small" @click="downloadPartialVoucher(voucher)">下载{{ scope.row.voucherList.length > 1 ? voucherIndex + 1 : '' }}</el-button>
+                </span>
+              </div>
+              <span v-else>-</span>
+            </template>
+          </el-table-column>
           <el-table-column label="状态" width="90" align="center"><template slot-scope="scope"><el-tag :type="scope.row.status === 1 ? 'success' : 'info'" size="small">{{ scope.row.status === 1 ? '已确认' : '草稿' }}</el-tag></template></el-table-column>
           <el-table-column label="操作" width="80" align="center"><template slot-scope="scope"><el-button v-if="scope.row.status !== 1" type="text" size="small" @click="editPartialDraft(scope.row)">继续编辑</el-button></template></el-table-column>
         </el-table>
@@ -1146,6 +1161,30 @@ export default {
     removePartialVoucher (index) {
       this.partialRedemptionForm.voucherList.splice(index, 1)
     },
+    partialHistoryOtherFees (row) {
+      return Number(row.storageFeeAmount || 0) + Number(row.codeScanFeeAmount || 0) + Number(row.stampTaxAmount || 0) - Number(row.depositAmount || 0) + Number(row.taxAdjustAmount || 0) + Number(row.grossWeightFeeAmount || 0) + Number(row.otherFeeAmount || 0)
+    },
+    previewPartialVoucher (voucher) {
+      if (!voucher || !voucher.id) return
+      const token = this.$cookie.get('token') || ''
+      window.open(this.$http.adornUrl(`/erp/funder-finance/loan/partial-redemption/voucher/download/${voucher.id}?preview=1&token=${encodeURIComponent(token)}`), '_blank')
+    },
+    downloadPartialVoucher (voucher) {
+      if (!voucher || !voucher.id) return
+      const loading = this.$loading({ lock: true, text: '正在下载部分赎回凭证...' })
+      this.$http({
+        url: this.$http.adornUrl(`/erp/funder-finance/loan/partial-redemption/voucher/download/${voucher.id}`),
+        method: 'get',
+        responseType: 'blob'
+      }).then(response => {
+        const url = URL.createObjectURL(response.data)
+        const link = document.createElement('a')
+        link.href = url
+        link.download = voucher.fileName || '部分赎回凭证'
+        link.click()
+        URL.revokeObjectURL(url)
+      }).catch(() => this.$message.error('部分赎回凭证下载失败')).finally(() => loading.close())
+    },
     savePartialRedemptionDraft () {
       if (!this.validatePartialRedemption(false)) return
       this.partialSubmitLoading = true
@@ -1512,12 +1551,17 @@ export default {
 /deep/ .batch-settlement-dialog .el-dialog__body { max-height: calc(100vh - 190px); overflow-y: auto; padding-bottom: 12px; }
 .batch-settlement-item-table { margin-top: 4px; }
 .partial-redemption-form { margin-top: 16px; }
+.partial-scan-fee-item /deep/ .el-form-item__content { min-width: 150px; }
+.partial-scan-fee-item /deep/ .el-switch { white-space: nowrap; }
 .partial-section-title { margin: 16px 0 10px; padding-left: 10px; border-left: 3px solid #17b3a3; font-size: 15px; font-weight: 700; color: #303133; }
 .partial-action-row { display: flex; align-items: center; justify-content: space-between; margin-top: 10px; color: #606266; }
 .partial-summary { margin: 14px 0; }
 .partial-summary .el-col > div { min-height: 64px; padding: 10px 12px; border: 1px solid #e5eaf0; border-radius: 5px; background: #f8fbfb; color: #606266; }
 .partial-summary strong { display: block; margin-top: 6px; color: #17b3a3; font-size: 16px; }
 .history-title { margin-top: 18px; }
+.partial-history-vouchers { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; }
+.partial-history-voucher { white-space: nowrap; }
+.partial-history-voucher .el-button + .el-button { margin-left: 4px; }
 /deep/ .partial-redemption-dialog .el-dialog__body { max-height: calc(100vh - 150px); overflow-y: auto; padding-top: 10px; }
 /deep/ .partial-redemption-dialog .el-dialog__footer { border-top: 1px solid #ebeef5; padding-top: 12px; }
 </style>
