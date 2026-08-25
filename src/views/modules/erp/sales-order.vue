@@ -198,6 +198,13 @@
               {{ scope.row.saleType === 'FUTURES' && Number(scope.row.futuresLocked || 0) !== 1 ? '修改期货单' : (scope.row.riskStatus === 'REJECTED' ? '修改选货' : '编辑') }}
             </el-button>
             <el-button
+              v-if="scope.row.saleType === 'SPOT' && isAuth('erp:tradeorder:remaining-adjust')"
+              type="text"
+              size="small"
+              @click="remainingAdjustHandle(scope.row.id)">
+              调整剩余
+            </el-button>
+            <el-button
               v-if="isAuth('erp:tradeorder:risk:review') && scope.row.riskStatus === 'PENDING'"
               type="text"
               size="small"
@@ -257,6 +264,7 @@
       @refreshDataList="handleDialogRefresh">
     </sale-order-dialog>
     <sale-futures-allocation-dialog ref="futuresAllocationDialog" @refreshDataList="getDataList"></sale-futures-allocation-dialog>
+    <sale-order-adjust-dialog ref="remainingAdjustDialog" @refreshDataList="getDataList"></sale-order-adjust-dialog>
 
     <el-dialog
       title="期货单关联预销售单"
@@ -320,11 +328,13 @@
 <script>
 import SaleOrderDialog from './sale-order-dialog'
 import SaleFuturesAllocationDialog from './sale-futures-allocation-dialog'
+import SaleOrderAdjustDialog from './sale-order-adjust-dialog'
 
 export default {
   components: {
     SaleOrderDialog,
-    SaleFuturesAllocationDialog
+    SaleFuturesAllocationDialog,
+    SaleOrderAdjustDialog
   },
   data () {
     return {
@@ -802,6 +812,9 @@ export default {
       this.$nextTick(() => {
         this.$refs.dialog.init(id, false)
       })
+    },
+    remainingAdjustHandle (id) {
+      this.$refs.remainingAdjustDialog.init(id)
     },
     futuresAllocationHandle (id) {
       const row = (this.dataList || []).find(item => String(item.id) === String(id))
