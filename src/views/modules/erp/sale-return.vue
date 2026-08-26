@@ -85,7 +85,7 @@
 </template>
 
 <script>
-const blank = () => ({ id: 0, saleOrderId: '', outboundBatchId: '', returnDate: '', targetWarehouseId: '', targetOwnershipEntityId: '', targetOwnershipName: '', hasRefund: 0, refundAmount: 0, remark: '', itemList: [], fileList: [] })
+const blank = () => ({ id: null, saleOrderId: '', outboundBatchId: '', returnDate: '', targetWarehouseId: '', targetOwnershipEntityId: '', targetOwnershipName: '', hasRefund: 0, refundAmount: 0, remark: '', itemList: [], fileList: [] })
 export default {
   data () {
     return {
