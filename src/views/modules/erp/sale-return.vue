@@ -32,7 +32,7 @@
     </el-table>
     <el-pagination :current-page="pageIndex" :page-size="pageSize" :page-sizes="[10,20,50]" :total="total" layout="total, sizes, prev, pager, next, jumper" @size-change="sizeChange" @current-change="currentChange"></el-pagination>
 
-    <el-dialog :title="readonly ? '销售退货详情' : (form.id ? '修改销售退货' : '新增销售退货')" :visible.sync="dialogVisible" :close-on-click-modal="false" width="1320px" top="5vh">
+    <el-dialog :title="readonly ? '销售退货详情' : (form.id ? '修改销售退货' : '新增销售退货')" :visible.sync="dialogVisible" :close-on-click-modal="false" width="1320px" top="2vh">
       <div v-loading="dialogLoading">
         <el-form :model="form" ref="form" :rules="rules" label-width="105px">
           <el-row :gutter="14">
@@ -59,7 +59,7 @@
           </el-row>
         </el-form>
         <div class="section-title">退货明细</div>
-        <el-table :data="form.itemList" border stripe max-height="380">
+        <el-table class="return-items-table" :data="form.itemList" border stripe height="330">
           <el-table-column type="index" label="序号" width="55" align="center"></el-table-column>
           <el-table-column prop="productCode" label="产品编码" width="95"></el-table-column>
           <el-table-column prop="marketCirculationName" label="市场流通名称" min-width="160" show-overflow-tooltip></el-table-column>
