@@ -8,6 +8,8 @@
       <el-table-column prop="confirmContractNo" label="确认函合同号" width="135" show-overflow-tooltip></el-table-column>
       <el-table-column prop="containerNo" label="柜号" width="125" show-overflow-tooltip></el-table-column>
       <el-table-column prop="factoryNo" label="厂号" width="80"></el-table-column>
+      <el-table-column label="生产日期" width="105" align="center"><template slot-scope="s">{{ dateText(s.row.productionDate) }}</template></el-table-column>
+      <el-table-column label="过期日期" width="105" align="center"><template slot-scope="s">{{ dateText(s.row.expiryDate) }}</template></el-table-column>
       <el-table-column label="当前箱数" width="90" align="right"><template slot-scope="s">{{ numberText(s.row.currentBoxes, 3) }}</template></el-table-column>
       <el-table-column label="最低箱数" width="90" align="right"><template slot-scope="s">{{ numberText(s.row.minimumBoxes, 3) }}</template></el-table-column>
       <el-table-column label="调整后箱数" width="145">
@@ -48,6 +50,10 @@ export default {
     numberText (value, precision) {
       const number = Number(value || 0)
       return Number.isFinite(number) ? number.toFixed(precision) : '0'
+    },
+    dateText (value) {
+      if (!value) return '-'
+      return String(value).substring(0, 10)
     },
     save () {
       if (!this.itemList.length) return
