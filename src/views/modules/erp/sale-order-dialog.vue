@@ -1729,7 +1729,7 @@
             <el-input-number
               v-model="scope.row.boxes"
               :controls="false"
-              :min="0.001"
+              :min="0"
               :max="scope.row.availableBoxes || 999999"
               :precision="3"
               :step="0.125"
@@ -3857,17 +3857,18 @@ export default {
     appendSpotLot (contract, lot) {
       const key = lot._sourceKey || this.saleStockSourceKey(lot)
       const availableBoxes = Number(lot.availableBoxes || 0)
-      if (availableBoxes <= 0) return null
+      const availableWeightKg = Number(lot.availableWeightKg || 0)
+      if (availableBoxes <= 0 && availableWeightKg <= 0) return null
       const existing = (this.dataForm.allocationItemList || []).find(item => (item._sourceKey || this.saleStockSourceKey(item)) === key)
       if (existing) return null
       const unitWeight = Number(lot.estimatedUnitWeightKg || (availableBoxes > 0 ? Number(lot.availableWeightKg || 0) / availableBoxes : 0))
-      const boxes = 1
+      const boxes = availableBoxes > 0 ? 1 : 0
       const row = Object.assign(this.defaultAllocationRow(), lot, {
         boxes,
         availableBoxes,
         availableWeightKg: Number(lot.availableWeightKg || 0),
         estimatedUnitWeightKg: unitWeight,
-        contractQuantityKg: Number((unitWeight * boxes).toFixed(2)),
+        contractQuantityKg: Number((availableBoxes > 0 ? unitWeight * boxes : availableWeightKg).toFixed(2)),
         contractFactoryNo: lot.factoryNo || '',
         sourceContainerNo: lot.sourceContainerNo || contract.containerNo || '',
         confirmContractNo: lot.confirmContractNo || contract.confirmContractNo || '',
@@ -3916,7 +3917,9 @@ export default {
         availableWeightKg: Number(lot.availableWeightKg || 0),
         boxes: Number(lot.availableBoxes || 0),
         estimatedUnitWeightKg: this.spotCandidateUnitWeight(lot),
-        contractQuantityKg: Number((this.spotCandidateUnitWeight(lot) * Number(lot.availableBoxes || 0)).toFixed(3)),
+        contractQuantityKg: Number((Number(lot.availableBoxes || 0) > 0
+          ? this.spotCandidateUnitWeight(lot) * Number(lot.availableBoxes || 0)
+          : Number(lot.availableWeightKg || 0)).toFixed(3)),
         _weightEdited: false,
         _contract: contract,
         _lot: lot,
@@ -3978,8 +3981,10 @@ export default {
       if (changedRow) {
         const unitWeight = Number(changedRow.estimatedUnitWeightKg || 0) ||
           (Number(changedRow.availableBoxes || 0) > 0 ? Number(changedRow.availableWeightKg || 0) / Number(changedRow.availableBoxes) : 0)
-        changedRow.contractQuantityKg = Number((unitWeight * Number(changedRow.boxes || 0)).toFixed(3))
-        changedRow._weightEdited = false
+        if (unitWeight > 0) {
+          changedRow.contractQuantityKg = Number((unitWeight * Number(changedRow.boxes || 0)).toFixed(3))
+          changedRow._weightEdited = false
+        }
       }
       this.spotPricingForm.selectedBoxes = Number(detailRows.reduce((sum, item) => sum + Number(item.boxes || 0), 0).toFixed(3))
       this.syncSpotPricingExpectedWeight()
@@ -4045,14 +4050,20 @@ export default {
         this.$message.error('本次库存批次不能为空')
         return
       }
-      const selectedDetailRows = detailRows.filter(detail => Number(detail.boxes || 0) > 0)
+      const selectedDetailRows = detailRows.filter(detail =>
+        Number(detail.boxes || 0) > 0 || Number(detail.contractQuantityKg || 0) > 0)
       if (!selectedDetailRows.length) {
-        this.$message.error('本次销售箱数必须大于0')
+        this.$message.error('本次销售箱数和销售重量不能同时为0')
         return
       }
       for (let index = 0; index < selectedDetailRows.length; index++) {
         const detail = selectedDetailRows[index]
         const boxes = Number(detail.boxes || 0)
+        const weight = Number(detail.contractQuantityKg || 0)
+        if (boxes <= 0 && weight <= 0) {
+          this.$message.error(`第${index + 1}行本次销售箱数和销售重量不能同时为0`)
+          return
+        }
         if (Number(detail.availableBoxes || 0) > 0 && boxes > Number(detail.availableBoxes)) {
           this.$message.error(`第${index + 1}行本次销售箱数不能超过可售箱数${detail.availableBoxes}`)
           return
@@ -4153,7 +4164,10 @@ export default {
     },
     spotAllocationBoxesChange (row) {
       const boxes = Math.max(0, Number(row.boxes || 0))
-      row.contractQuantityKg = Number((Number(row.estimatedUnitWeightKg || 0) * boxes).toFixed(2))
+      const unitWeight = Number(row.estimatedUnitWeightKg || 0)
+      if (unitWeight > 0) {
+        row.contractQuantityKg = Number((unitWeight * boxes).toFixed(2))
+      }
       this.rebuildSpotProductSummary()
     },
     rebuildSpotProductSummary () {
@@ -4207,11 +4221,15 @@ export default {
       if (!summary || !allocations.length) return
       const totalBoxes = allocations.reduce((sum, item) => sum + Number(item.boxes || 0), 0)
       const totalWeight = Number(summary.contractQuantityKg || 0)
+      if (totalBoxes <= 0) {
+        // Zero-box weight sales keep the manually entered batch weight.
+        return
+      }
       let assigned = 0
       allocations.forEach((item, index) => {
         const weight = index === allocations.length - 1
           ? Number((totalWeight - assigned).toFixed(2))
-          : Number((totalBoxes > 0 ? totalWeight * Number(item.boxes || 0) / totalBoxes : 0).toFixed(2))
+          : Number((totalWeight * Number(item.boxes || 0) / totalBoxes).toFixed(2))
         item.contractQuantityKg = Math.max(0, weight)
         assigned += weight
       })
@@ -4310,7 +4328,9 @@ export default {
       for (let index = 0; index < this.dataForm.itemList.length; index++) {
         const item = this.dataForm.itemList[index]
         if (!item.productId) return `现货单第${index + 1}行产品未选择`
-        if (!item.boxes || Number(item.boxes) <= 0) return `现货单第${index + 1}行箱数必须大于0`
+        if (Number(item.boxes || 0) <= 0 && Number(item.contractQuantityKg || 0) <= 0) {
+          return `现货单第${index + 1}行箱数和数量/千克不能同时为0`
+        }
         if (!this.salePriceProvided(item.salePriceKg) || Number(item.salePriceKg) < 0) {
           return `现货单第${index + 1}行销售价（元/千克）不能为空且不能小于0`
         }
@@ -4334,6 +4354,7 @@ export default {
           productSpec: item.productSpec,
           unit: item.unit,
           boxes: item.boxes,
+          contractQuantityKg: item.contractQuantityKg,
           salePriceKg: item.salePriceKg,
           remark: item.remark
         })),
@@ -4357,7 +4378,9 @@ export default {
             ? `期货单第${index + 1}行箱数不能小于0`
             : `第${index + 1}行箱数必须大于0`
         }
-        if (this.isSpotSale && Number(item.boxes) <= 0) return `第${index + 1}行箱数必须大于0`
+        if (this.isSpotSale && Number(item.boxes || 0) <= 0 && Number(item.contractQuantityKg || 0) <= 0) {
+          return `第${index + 1}行箱数和数量/千克不能同时为0`
+        }
         if (!this.salePriceProvided(item.salePriceKg) || Number(item.salePriceKg) < 0) {
           return `产品${item.productCode || index + 1}的销售价（元/千克）不能为空且不能小于0，请在已选库存明细中调整`
         }
@@ -4380,7 +4403,9 @@ export default {
           if (!item.productId || !item.sourceInboundItemId) {
             return `第${index + 1}条库存明细来源不完整，请移除后重新选择`
           }
-          if (!item.boxes || Number(item.boxes) <= 0) return `第${index + 1}条库存明细销售箱数必须大于0`
+          if (Number(item.boxes || 0) <= 0 && Number(item.contractQuantityKg || 0) <= 0) {
+            return `第${index + 1}条库存明细销售箱数和预计重量不能同时为0`
+          }
           if (Number(item.availableBoxes || 0) > 0 && Number(item.boxes) > Number(item.availableBoxes)) {
             return `第${index + 1}条库存明细销售箱数不能超过可售箱数${item.availableBoxes}`
           }
