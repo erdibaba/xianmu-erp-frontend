@@ -1,7 +1,7 @@
 <template>
-  <el-dialog title="调整销售单剩余数量" :visible.sync="visible" :close-on-click-modal="false" width="1180px" append-to-body>
+  <el-dialog title="调整销售单剩余数量" :visible.sync="visible" :close-on-click-modal="false" width="1180px" top="2vh" append-to-body>
     <el-alert title="仅调整尚未实际出库的剩余数量。已出库数量和正在执行批次的计划数量不能减少；已出库部分如需退回，请使用销售退货。" type="warning" :closable="false" show-icon></el-alert>
-    <el-table :data="itemList" border stripe v-loading="loading" max-height="520" style="margin-top: 14px;">
+    <el-table :data="itemList" border stripe v-loading="loading" height="560" style="margin-top: 14px;">
       <el-table-column type="index" label="序号" width="55" align="center"></el-table-column>
       <el-table-column prop="productCode" label="产品编码" width="100"></el-table-column>
       <el-table-column prop="marketCirculationName" label="市场流通名称" min-width="160" show-overflow-tooltip></el-table-column>
