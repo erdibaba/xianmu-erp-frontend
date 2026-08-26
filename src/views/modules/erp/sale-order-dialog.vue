@@ -555,7 +555,7 @@
           <el-table-column prop="productNameEn" label="英文名称" min-width="220" show-overflow-tooltip></el-table-column>
           <el-table-column prop="availableBoxes" label="可售箱数" width="95" align="right"></el-table-column>
           <el-table-column label="销售箱数" width="105">
-            <template slot-scope="scope"><el-input-number v-model="scope.row.boxes" :disabled="contentReadonly" :controls="false" :min="0.001" :max="scope.row.availableBoxes || 999999" :precision="3" :step="0.125" size="mini" style="width:100%;" @change="spotAllocationBoxesChange(scope.row)"></el-input-number></template>
+            <template slot-scope="scope"><el-input-number v-model="scope.row.boxes" :disabled="contentReadonly" :controls="false" :min="0" :max="scope.row.availableBoxes || 999999" :precision="3" :step="0.125" size="mini" style="width:100%;" @change="spotAllocationBoxesChange(scope.row)"></el-input-number></template>
           </el-table-column>
           <el-table-column prop="ownershipName" label="货权" min-width="120" show-overflow-tooltip>
             <template slot-scope="scope">{{ scope.row.ownershipName || '-' }}</template>
@@ -3016,7 +3016,9 @@ export default {
         }] : []
         return row
       })
-      result.allocationItemList = (source.allocationItemList || []).map(item => {
+      result.allocationItemList = (source.allocationItemList || []).filter(item => {
+        return Number(item.boxes || 0) > 0 || Number(item.contractQuantityKg || 0) > 0
+      }).map(item => {
         const row = Object.assign(this.defaultAllocationRow(), item)
         row._sourceKey = this.saleStockSourceKey(row)
         row.availableBoxes = Number(row.availableBoxes || row.boxes || 0)
