@@ -93,12 +93,12 @@
 
       <div class="section-title">
         <strong>本批次计划货物</strong>
-        <span>只能选择当前货权下的销售单货物，计划箱数不能超过剩余可出箱数。</span>
+        <span>只能选择当前货权下的销售单货物；计划箱数不能超过剩余可出箱数，0箱正重量明细按剩余重量控制。</span>
       </div>
       <el-table :data="filteredCandidates" border stripe height="390">
         <el-table-column label="选择" width="65" align="center">
           <template slot-scope="scope">
-            <el-checkbox v-model="scope.row._selected" :disabled="scope.row.remainingBoxes <= 0"></el-checkbox>
+            <el-checkbox v-model="scope.row._selected" :disabled="scope.row.remainingBoxes <= 0 && scope.row.remainingWeight <= 0"></el-checkbox>
           </template>
         </el-table-column>
         <el-table-column type="index" label="序号" width="55" align="center"></el-table-column>
@@ -115,13 +115,16 @@
         <el-table-column prop="ownershipName" label="货权" width="145" show-overflow-tooltip></el-table-column>
         <el-table-column prop="boxes" label="销售单箱数" width="100" align="right"></el-table-column>
         <el-table-column prop="remainingBoxes" label="剩余可出" width="90" align="right"></el-table-column>
+        <el-table-column label="剩余重量(KG)" width="120" align="right">
+          <template slot-scope="scope">{{ Number(scope.row.remainingWeight || 0).toFixed(3) }}</template>
+        </el-table-column>
         <el-table-column label="计划箱数" width="125">
           <template slot-scope="scope">
             <el-input-number
               v-model="scope.row.plannedBoxes"
               :disabled="!scope.row._selected"
               :controls="false"
-              :min="0.001"
+              :min="0"
               :max="scope.row.remainingBoxes"
               :precision="3"
               :step="0.125"
@@ -284,23 +287,29 @@ export default {
         ? (this.saleOrder.allocationItemList || [])
         : (this.saleOrder.itemList || [])
       const usedMap = {}
+      const usedWeightMap = {}
       ;(this.saleOrder.outboundBatchList || []).forEach(batch => {
         if (Number(batch.status || 0) === 9) return
         ;(batch.planItemList || []).forEach(item => {
           const key = String(item.saleOrderItemId)
           usedMap[key] = Number(usedMap[key] || 0) + Number(item.plannedBoxes || 0)
+          usedWeightMap[key] = Number(usedWeightMap[key] || 0) + Number(item.plannedWeight || 0)
         })
       })
       this.candidates = source.filter(item => item.id).map(item => {
         const totalBoxes = Number(item.boxes || 0)
+        const totalWeight = Number(item.contractQuantityKg || 0)
         const usedBoxes = Number(usedMap[String(item.id)] || 0)
+        const usedWeight = Number(usedWeightMap[String(item.id)] || 0)
         const remainingBoxes = Math.max(0, totalBoxes - usedBoxes)
+        const remainingWeight = Math.max(0, totalWeight - usedWeight)
         return Object.assign({}, item, {
           ownershipName: item.ownershipName || '未确认',
           remainingBoxes,
+          remainingWeight,
           _selected: false,
           plannedBoxes: remainingBoxes > 0 ? remainingBoxes : 0,
-          plannedWeight: this.proportionalWeight(item, remainingBoxes)
+          plannedWeight: totalBoxes > 0 ? this.proportionalWeight(item, remainingBoxes) : remainingWeight
         })
       })
     },
@@ -324,6 +333,7 @@ export default {
       return Number((totalWeight * boxes / totalBoxes).toFixed(3))
     },
     plannedBoxesChange (row) {
+      if (Number(row.boxes || 0) <= 0) return
       row.plannedWeight = this.proportionalWeight(row, Number(row.plannedBoxes || 0))
     },
     plannedWeightChange (row) {
@@ -384,12 +394,16 @@ export default {
         }
         for (let index = 0; index < selected.length; index++) {
           const row = selected[index]
-          if (Number(row.plannedBoxes || 0) <= 0 || Number(row.plannedBoxes) > Number(row.remainingBoxes)) {
+          if (Number(row.plannedBoxes || 0) < 0 || Number(row.plannedBoxes) > Number(row.remainingBoxes)) {
             this.$message.error(`第${index + 1}行计划箱数不正确`)
             return
           }
           if (Number(row.plannedWeight || 0) <= 0) {
             this.$message.error(`第${index + 1}行计划重量必须大于0`)
+            return
+          }
+          if (Number(row.boxes || 0) <= 0 && Number(row.plannedWeight) > Number(row.remainingWeight || 0) + 0.001) {
+            this.$message.error(`第${index + 1}行计划重量超过剩余可出重量`)
             return
           }
         }

@@ -1548,7 +1548,7 @@
               </el-table-column>
               <el-table-column label="实际箱数" width="100">
                 <template slot-scope="scope">
-                  <el-input-number v-model="scope.row.shippedQty" :disabled="!outboundReceiptEditable" :controls="false" :min="0.001" :precision="3" :step="0.125" size="mini" style="width: 100%;"></el-input-number>
+                  <el-input-number v-model="scope.row.shippedQty" :disabled="!outboundReceiptEditable" :controls="false" :min="0" :precision="3" :step="0.125" size="mini" style="width: 100%;"></el-input-number>
                 </template>
               </el-table-column>
               <el-table-column label="差异箱数" width="95" align="right">
@@ -2374,7 +2374,11 @@ export default {
     outboundReceiptMatched () {
       const summaryList = this.dataForm.outboundSummaryList || []
       if (!summaryList.length) return false
-      return summaryList.every(item => this.toNumber(item.expectedBoxes) > 0 && this.sameBoxes(item.expectedBoxes, item.shippedQty))
+      return summaryList.every(item => {
+        const expectedBoxes = this.toNumber(item.expectedBoxes)
+        if (expectedBoxes > 0) return this.sameBoxes(expectedBoxes, item.shippedQty)
+        return this.toNumber(item.expectedWeight) > 0 && Math.abs(this.toNumber(item.expectedWeight) - this.toNumber(item.totalWeight)) < 0.0005
+      })
     },
     outboundShippedTotalBoxes () {
       const receipt = this.dataForm.outboundReceipt
@@ -2395,8 +2399,12 @@ export default {
       if (!summaryList.length) return '-'
       const saleBoxes = summaryList.reduce((sum, item) => sum + this.toNumber(item.expectedBoxes), 0)
       const shippedBoxes = summaryList.reduce((sum, item) => sum + this.toNumber(item.shippedQty), 0)
-      if (summaryList.every(item => this.toNumber(item.expectedBoxes) > 0 && this.sameBoxes(item.expectedBoxes, item.shippedQty))) {
-        return '销售单箱数与所有出库批次实际箱数一致'
+      if (summaryList.every(item => {
+        const expectedBoxes = this.toNumber(item.expectedBoxes)
+        if (expectedBoxes > 0) return this.sameBoxes(expectedBoxes, item.shippedQty)
+        return this.toNumber(item.expectedWeight) > 0 && Math.abs(this.toNumber(item.expectedWeight) - this.toNumber(item.totalWeight)) < 0.0005
+      })) {
+        return '销售单箱数/重量与所有出库批次实际数据一致'
       }
       return `销售单箱数${saleBoxes}箱，所有出库批次实际箱数${shippedBoxes}箱，请核对`
     },
@@ -4985,7 +4993,7 @@ export default {
         if (this.outboundPlanOptions(item).length > 1 && !item.planItemId) {
           return `第${index + 1}行存在多个生产日期计划，请选择对应计划明细`
         }
-        if (!item.shippedQty || Number(item.shippedQty) <= 0) return `第${index + 1}行实际箱数必须大于0`
+        if (Number(item.shippedQty || 0) < 0) return `第${index + 1}行实际箱数不能小于0`
         if (!item.totalWeight || Number(item.totalWeight) <= 0) return `第${index + 1}行实际重量必须大于0`
       }
       return ''
