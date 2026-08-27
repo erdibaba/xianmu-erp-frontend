@@ -3915,24 +3915,28 @@ export default {
         return
       }
       const first = selectable[0].lot || {}
-      const detailRows = selectable.map(({ contract, lot }) => ({
-        confirmContractNo: lot.confirmContractNo || contract.confirmContractNo || '',
-        warehouseName: lot.warehouseName || '',
-        sourceContainerNo: lot.sourceContainerNo || contract.containerNo || '',
-        productionDate: lot.productionDate || '',
-        expiryDate: lot.expiryDate || '',
-        availableBoxes: Number(lot.availableBoxes || 0),
-        availableWeightKg: Number(lot.availableWeightKg || 0),
-        boxes: Number(lot.availableBoxes || 0),
-        estimatedUnitWeightKg: this.spotCandidateUnitWeight(lot),
-        contractQuantityKg: Number((Number(lot.availableBoxes || 0) > 0
-          ? this.spotCandidateUnitWeight(lot) * Number(lot.availableBoxes || 0)
-          : Number(lot.availableWeightKg || 0)).toFixed(3)),
-        _weightEdited: false,
-        _contract: contract,
-        _lot: lot,
-        _allocationRow: null
-      }))
+      const detailRows = selectable.map(({ contract, lot }) => {
+        // Full-lot selections must keep the packing-list weight. Recalculating
+        // from a rounded per-box weight creates values such as 3242.493.
+        const sourceWeight = Number(lot.availableWeightKg || 0)
+        const selectedWeight = sourceWeight
+        return {
+          confirmContractNo: lot.confirmContractNo || contract.confirmContractNo || '',
+          warehouseName: lot.warehouseName || '',
+          sourceContainerNo: lot.sourceContainerNo || contract.containerNo || '',
+          productionDate: lot.productionDate || '',
+          expiryDate: lot.expiryDate || '',
+          availableBoxes: Number(lot.availableBoxes || 0),
+          availableWeightKg: Number(lot.availableWeightKg || 0),
+          boxes: Number(lot.availableBoxes || 0),
+          estimatedUnitWeightKg: this.spotCandidateUnitWeight(lot),
+          contractQuantityKg: selectedWeight,
+          _weightEdited: false,
+          _contract: contract,
+          _lot: lot,
+          _allocationRow: null
+        }
+      })
       const expectedWeight = detailRows.reduce((sum, item) => sum + Number(item.contractQuantityKg || 0), 0)
       this.spotPricingMode = 'ADD'
       this.spotPricingCandidates = selectable
@@ -3987,10 +3991,13 @@ export default {
     spotPricingBoxesChange (changedRow) {
       const detailRows = this.spotPricingDetailRows || []
       if (changedRow) {
-        const unitWeight = Number(changedRow.estimatedUnitWeightKg || 0) ||
-          (Number(changedRow.availableBoxes || 0) > 0 ? Number(changedRow.availableWeightKg || 0) / Number(changedRow.availableBoxes) : 0)
-        if (unitWeight > 0) {
-          changedRow.contractQuantityKg = Number((unitWeight * Number(changedRow.boxes || 0)).toFixed(3))
+        const availableBoxes = Number(changedRow.availableBoxes || 0)
+        const availableWeight = Number(changedRow.availableWeightKg || 0)
+        const boxes = Number(changedRow.boxes || 0)
+        if (availableBoxes > 0 && availableWeight > 0) {
+          changedRow.contractQuantityKg = boxes >= availableBoxes
+            ? availableWeight
+            : Number((availableWeight * boxes / availableBoxes).toFixed(3))
           changedRow._weightEdited = false
         }
       }
