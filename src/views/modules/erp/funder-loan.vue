@@ -236,7 +236,7 @@
           <el-table-column prop="expiryDate" label="过期日期" width="115"></el-table-column>
           <el-table-column label="可赎回箱数" width="115" align="right"><template slot-scope="scope">{{ boxText(scope.row.redeemableBoxes) }}</template></el-table-column>
           <el-table-column label="可赎回重量KG" width="130" align="right"><template slot-scope="scope">{{ number6(scope.row.redeemableWeightKg) }}</template></el-table-column>
-          <el-table-column label="本次赎回箱数" width="140"><template slot-scope="scope"><el-input-number v-model="scope.row.redeemBoxes" :min="0" :max="Number(scope.row.redeemableBoxes || 0)" :precision="0" :controls="false" size="small" style="width:115px"></el-input-number></template></el-table-column>
+          <el-table-column label="本次赎回箱数" width="140"><template slot-scope="scope"><el-input-number v-model="scope.row.redeemBoxes" :min="0" :max="Number(scope.row.redeemableBoxes || 0)" :precision="3" :step="0.001" :controls="false" size="small" style="width:115px"></el-input-number></template></el-table-column>
           <el-table-column label="本次赎回重量KG" width="155"><template slot-scope="scope"><el-input-number v-model="scope.row.redeemWeightKg" :min="0" :max="Number(scope.row.redeemableWeightKg || 0)" :precision="6" :controls="false" size="small" style="width:130px"></el-input-number></template></el-table-column>
         </el-table>
         <div class="partial-action-row"><span>已选择 {{ partialSelectedItems.length }} 条</span><el-button type="primary" plain @click="calculatePartialRedemption">计算赎回费用</el-button></div>
@@ -1078,9 +1078,9 @@ export default {
         this.$message.error('请至少选择一条赎回库存')
         return false
       }
-      const invalidItem = this.partialSelectedItems.find(item => Number(item.redeemBoxes || 0) <= 0 || Number(item.redeemWeightKg || 0) <= 0)
+      const invalidItem = this.partialSelectedItems.find(item => Number(item.redeemBoxes || 0) <= 0 && Number(item.redeemWeightKg || 0) <= 0)
       if (invalidItem) {
-        this.$message.error('本次赎回箱数和重量必须大于0')
+        this.$message.error('本次赎回箱数和重量不能同时为0')
         return false
       }
       if (!confirming) return true
