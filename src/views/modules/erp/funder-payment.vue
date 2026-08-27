@@ -1309,7 +1309,7 @@ export default {
         method: 'post',
         data: formData,
         headers: { 'Content-Type': 'multipart/form-data' },
-        timeout: 1000 * 60 * 15
+        timeout: 1000 * 60 * 5
       }).then(({ data }) => {
         if (data && data.code === 0) {
           const voucher = data.voucher || {}
@@ -1334,7 +1334,7 @@ export default {
         method: 'post',
         data: formData,
         headers: { 'Content-Type': 'multipart/form-data' },
-        timeout: 120000
+        timeout: 1000 * 60 * 5
       }).then(({ data }) => {
         if (data && data.code === 0) {
           const contract = data.contract || {}
@@ -1361,7 +1361,7 @@ export default {
         method: 'post',
         data: formData,
         headers: { 'Content-Type': 'multipart/form-data' },
-        timeout: 1000 * 60 * 15
+        timeout: 1000 * 60 * 5
       }).then(({ data }) => {
         if (data && data.code === 0) {
           const voucher = data.voucher || {}
@@ -1390,7 +1390,7 @@ export default {
         method: 'post',
         data: formData,
         headers: { 'Content-Type': 'multipart/form-data' },
-        timeout: 1000 * 60 * 15
+        timeout: 1000 * 60 * 5
       }).then(({ data }) => {
         if (data && data.code === 0) {
           const voucher = data.voucher || {}
@@ -1652,7 +1652,7 @@ export default {
         method: 'post',
         data: formData,
         headers: { 'Content-Type': 'multipart/form-data' },
-        timeout: 1000 * 60 * 15
+        timeout: 1000 * 60 * 5
       }).then(({ data }) => {
         if (data && data.code === 0) {
           this.appendVoucher(this.depositSupplementForm, 'voucherList', '', data.voucher || {}, request.file.name)
@@ -1754,7 +1754,7 @@ export default {
         method: 'post',
         data: formData,
         headers: { 'Content-Type': 'multipart/form-data' },
-        timeout: 120000
+        timeout: 1000 * 60 * 5
       }).then(({ data }) => {
         if (data && data.code === 0) {
           this.detailData = data.payment || this.detailData

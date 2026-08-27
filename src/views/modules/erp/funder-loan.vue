@@ -1134,7 +1134,7 @@ export default {
         method: 'post',
         data: formData,
         headers: { 'Content-Type': 'multipart/form-data' },
-        timeout: 1000 * 60 * 15
+        timeout: 1000 * 60 * 5
       }).then(({ data }) => {
         if (!data || data.code !== 0) throw new Error((data && data.msg) || '凭证识别失败')
         const voucher = data.voucher || {}
@@ -1375,7 +1375,7 @@ export default {
         method: 'post',
         data: formData,
         headers: { 'Content-Type': 'multipart/form-data' },
-        timeout: 1000 * 60 * 15
+        timeout: 1000 * 60 * 5
       }).then(({ data }) => {
         if (data && data.code === 0) {
           const voucher = data.voucher || {}
@@ -1459,7 +1459,7 @@ export default {
         method: 'post',
         data: formData,
         headers: { 'Content-Type': 'multipart/form-data' },
-        timeout: 1000 * 60 * 15
+        timeout: 1000 * 60 * 5
       }).then(({ data }) => {
         if (data && data.code === 0) {
           const voucher = data.voucher || {}

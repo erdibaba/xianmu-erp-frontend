@@ -248,7 +248,7 @@
         this.$http({
           url: this.$http.adornUrl('/erp/inventory-adjustment/recognize'),
           method: 'post',
-          timeout: 1000 * 60 * 15,
+          timeout: 1000 * 60 * 5,
           data: formData,
           headers: { 'Content-Type': 'multipart/form-data' }
         }).then(({data}) => {
