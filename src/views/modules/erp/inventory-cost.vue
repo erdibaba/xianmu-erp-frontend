@@ -134,6 +134,9 @@
           {{ moneyText(currentRow.purchaseAmount) }} + {{ moneyText(currentRow.allocatedFeeAmount) }} =
           {{ moneyText(currentRow.totalCostAmount) }}
         </div>
+        <div class="formula-sub">
+          采购金额按未舍入值参与汇总和成本价计算；展示金额保留两位小数，直接用展示金额反算可能有尾数差异。
+        </div>
         <div v-if="feeSummaryText" class="formula-sub">
           分摊费用组成：{{ feeSummaryText }}
         </div>
