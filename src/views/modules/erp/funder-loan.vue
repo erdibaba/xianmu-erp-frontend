@@ -286,6 +286,12 @@
           <el-table-column label="仓储及其他费用" width="140" align="right"><template slot-scope="scope">{{ money(partialHistoryOtherFees(scope.row)) }}</template></el-table-column>
           <el-table-column label="是否计算扫码费" width="130" align="center"><template slot-scope="scope"><el-tag :type="Number(scope.row.includeCodeScanFee || 0) === 1 ? 'success' : 'info'" size="small">{{ Number(scope.row.includeCodeScanFee || 0) === 1 ? '计算' : '不计算' }}</el-tag></template></el-table-column>
           <el-table-column prop="remark" label="备注" min-width="180" show-overflow-tooltip></el-table-column>
+          <el-table-column label="赎回明细" width="100" align="center">
+            <template slot-scope="scope">
+              <el-button v-if="scope.row.itemList && scope.row.itemList.length" type="text" size="small" @click="showPartialItemDetail(scope.row)">查看明细</el-button>
+              <span v-else>-</span>
+            </template>
+          </el-table-column>
           <el-table-column label="识别凭证" min-width="210">
             <template slot-scope="scope">
               <div v-if="scope.row.voucherList && scope.row.voucherList.length" class="partial-history-vouchers">
@@ -335,6 +341,31 @@
       </div>
       <span slot="footer">
         <el-button @click="partialVoucherDetailVisible = false">关闭</el-button>
+      </span>
+    </el-dialog>
+
+    <el-dialog title="部分赎回产品明细" :visible.sync="partialItemDetailVisible" width="1200px" custom-class="partial-item-detail-dialog" :close-on-click-modal="false">
+      <div v-if="partialItemDetailRow.redemptionNo" class="partial-voucher-detail-header">
+        赎回单号：{{ partialItemDetailRow.redemptionNo }}
+      </div>
+      <el-table :data="partialItemDetailList" border stripe max-height="420">
+        <el-table-column type="index" label="序号" width="60" align="center"></el-table-column>
+        <el-table-column prop="confirmContractNo" label="确认函合同号" min-width="145" show-overflow-tooltip></el-table-column>
+        <el-table-column prop="productCode" label="产品编码" width="95"></el-table-column>
+        <el-table-column prop="productName" label="品名" min-width="150" show-overflow-tooltip></el-table-column>
+        <el-table-column prop="sourceWarehouseName" label="来源仓库" min-width="145" show-overflow-tooltip></el-table-column>
+        <el-table-column prop="containerNo" label="柜号" min-width="125" show-overflow-tooltip></el-table-column>
+        <el-table-column prop="factoryNo" label="厂号" width="80"></el-table-column>
+        <el-table-column prop="productionDate" label="生产日期" width="110"></el-table-column>
+        <el-table-column prop="expiryDate" label="过期日期" width="110"></el-table-column>
+        <el-table-column label="赎回箱数" width="100" align="right"><template slot-scope="scope">{{ boxText(scope.row.redeemBoxes) }}</template></el-table-column>
+        <el-table-column label="赎回重量KG" width="120" align="right"><template slot-scope="scope">{{ number6(scope.row.redeemWeightKg) }}</template></el-table-column>
+        <el-table-column label="赎回前货权" min-width="150" show-overflow-tooltip><template slot-scope="scope">{{ scope.row.ownershipName || scope.row.sourceOwnershipName || '-' }}</template></el-table-column>
+        <el-table-column prop="targetWarehouseName" label="赎回后仓库" min-width="145" show-overflow-tooltip></el-table-column>
+        <el-table-column prop="targetOwnershipName" label="赎回后货权" min-width="150" show-overflow-tooltip></el-table-column>
+      </el-table>
+      <span slot="footer">
+        <el-button @click="partialItemDetailVisible = false">关闭</el-button>
       </span>
     </el-dialog>
 
@@ -663,6 +694,9 @@ export default {
       partialVoucherDetailVisible: false,
       partialVoucherDetailRow: {},
       partialVoucherDetailList: [],
+      partialItemDetailVisible: false,
+      partialItemDetailRow: {},
+      partialItemDetailList: [],
       partialRedemptionLoading: false,
       partialVoucherLoading: false,
       partialVoucherPending: 0,
@@ -1204,6 +1238,11 @@ export default {
       this.partialVoucherDetailRow = row || {}
       this.partialVoucherDetailList = row && row.voucherList ? row.voucherList : []
       this.partialVoucherDetailVisible = true
+    },
+    showPartialItemDetail (row) {
+      this.partialItemDetailRow = row || {}
+      this.partialItemDetailList = row && row.itemList ? row.itemList : []
+      this.partialItemDetailVisible = true
     },
     previewPartialVoucher (voucher) {
       if (!voucher || !voucher.id) return
