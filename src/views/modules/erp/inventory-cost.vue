@@ -162,7 +162,7 @@
         <el-table-column label="本行重量(KG)" width="125" align="right" header-align="center">
           <template slot-scope="scope">{{ numberText(scope.row.basisWeightKg, 2) }}</template>
         </el-table-column>
-        <el-table-column label="合同剩余重量(KG)" width="145" align="right" header-align="center">
+        <el-table-column label="分摊范围剩余重量(KG)" width="175" align="right" header-align="center">
           <template slot-scope="scope">{{ numberText(scope.row.totalBasisWeightKg, 2) }}</template>
         </el-table-column>
         <el-table-column label="计算公式" width="420" show-overflow-tooltip>
@@ -593,7 +593,11 @@
         const totalBasis = Number(row.totalBasisWeightKg || 0)
         if (totalBasis > 0) {
           const ratio = Number(row.basisWeightKg || 0) / totalBasis * 100
-          return `分摊比例 = 本行剩余重量${this.numberText(row.basisWeightKg, 2)}KG ÷ 合同剩余重量${this.numberText(row.totalBasisWeightKg, 2)}KG = ${this.percentText(ratio)}；分摊金额 = 来源金额${this.moneyText(row.sourceAmount)} × 分摊比例 = ${this.moneyText(row.allocatedAmount)}`
+          const productScope = row.allocationScope === 'PRODUCT'
+          const basisLabel = productScope ? '本合同该单品剩余重量' : '合同剩余重量'
+          const amountLabel = productScope ? '该单品来源金额' : '来源金额'
+          const formula = row.calculationFormula ? `${row.calculationFormula}；` : ''
+          return `${formula}分摊比例 = 本行剩余重量${this.numberText(row.basisWeightKg, 2)}KG ÷ ${basisLabel}${this.numberText(row.totalBasisWeightKg, 2)}KG = ${this.percentText(ratio)}；分摊金额 = ${amountLabel}${this.moneyText(row.sourceAmount)} × 分摊比例 = ${this.moneyText(row.allocatedAmount)}`
         }
         return `分摊金额 = ${this.moneyText(row.allocatedAmount)}`
       }
