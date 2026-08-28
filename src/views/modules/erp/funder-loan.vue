@@ -282,6 +282,7 @@
           <el-table-column label="赎回箱数" width="100" align="right"><template slot-scope="scope">{{ boxText(scope.row.totalBoxes) }}</template></el-table-column>
           <el-table-column label="赎回重量KG" width="120" align="right"><template slot-scope="scope">{{ number6(scope.row.totalWeightKg) }}</template></el-table-column>
           <el-table-column label="还本金额" width="120" align="right"><template slot-scope="scope">{{ money(scope.row.principalAmount) }}</template></el-table-column>
+          <el-table-column label="打款合计金额" width="130" align="right"><template slot-scope="scope">{{ money(partialVoucherConfirmedTotal(scope.row)) }}</template></el-table-column>
           <el-table-column label="利息/资金成本" width="130" align="right"><template slot-scope="scope">{{ money(scope.row.interestAmount) }}</template></el-table-column>
           <el-table-column label="仓储及其他费用" width="140" align="right"><template slot-scope="scope">{{ money(partialHistoryOtherFees(scope.row)) }}</template></el-table-column>
           <el-table-column label="是否计算扫码费" width="130" align="center"><template slot-scope="scope"><el-tag :type="Number(scope.row.includeCodeScanFee || 0) === 1 ? 'success' : 'info'" size="small">{{ Number(scope.row.includeCodeScanFee || 0) === 1 ? '计算' : '不计算' }}</el-tag></template></el-table-column>
@@ -1233,6 +1234,9 @@ export default {
     },
     partialVoucherTotal (field) {
       return (this.partialVoucherDetailList || []).reduce((sum, item) => sum + Number(item[field] || 0), 0)
+    },
+    partialVoucherConfirmedTotal (row) {
+      return (row && row.voucherList ? row.voucherList : []).reduce((sum, item) => sum + Number(item.confirmedAmount || 0), 0)
     },
     showPartialVoucherDetail (row) {
       this.partialVoucherDetailRow = row || {}
