@@ -289,6 +289,7 @@
           <el-table-column label="识别凭证" min-width="210">
             <template slot-scope="scope">
               <div v-if="scope.row.voucherList && scope.row.voucherList.length" class="partial-history-vouchers">
+                <el-button type="text" size="small" @click="showPartialVoucherDetail(scope.row)">凭证明细</el-button>
                 <span v-for="(voucher, voucherIndex) in scope.row.voucherList" :key="voucher.id || voucherIndex" class="partial-history-voucher">
                   <el-button type="text" size="small" @click="previewPartialVoucher(voucher)">预览{{ scope.row.voucherList.length > 1 ? voucherIndex + 1 : '' }}</el-button>
                   <el-button type="text" size="small" @click="downloadPartialVoucher(voucher)">下载{{ scope.row.voucherList.length > 1 ? voucherIndex + 1 : '' }}</el-button>
@@ -305,6 +306,35 @@
         <el-button @click="partialRedemptionVisible = false">关闭</el-button>
         <el-button :loading="partialSubmitLoading" @click="savePartialRedemptionDraft">保存草稿</el-button>
         <el-button type="primary" :loading="partialSubmitLoading" @click="confirmPartialRedemption">确认赎回</el-button>
+      </span>
+    </el-dialog>
+
+    <el-dialog title="打款凭证明细" :visible.sync="partialVoucherDetailVisible" width="960px" custom-class="partial-voucher-detail-dialog" :close-on-click-modal="false">
+      <div v-if="partialVoucherDetailRow.redemptionNo" class="partial-voucher-detail-header">
+        赎回单号：{{ partialVoucherDetailRow.redemptionNo }}
+      </div>
+      <el-table :data="partialVoucherDetailList" border stripe max-height="360">
+        <el-table-column type="index" label="序号" width="60" align="center"></el-table-column>
+        <el-table-column prop="fileName" label="文件" min-width="190" show-overflow-tooltip></el-table-column>
+        <el-table-column prop="payerName" label="付款人" min-width="150" show-overflow-tooltip></el-table-column>
+        <el-table-column prop="payeeName" label="收款人" min-width="150" show-overflow-tooltip></el-table-column>
+        <el-table-column label="识别金额" width="120" align="right"><template slot-scope="scope">{{ money(scope.row.recognizedAmount) }}</template></el-table-column>
+        <el-table-column label="确认金额" width="120" align="right"><template slot-scope="scope">{{ money(scope.row.confirmedAmount) }}</template></el-table-column>
+        <el-table-column prop="paymentDate" label="打款日期" width="120"></el-table-column>
+        <el-table-column prop="bankSerialNo" label="流水号" min-width="170" show-overflow-tooltip></el-table-column>
+        <el-table-column label="文件操作" width="140" align="center">
+          <template slot-scope="scope">
+            <el-button type="text" size="small" @click="previewPartialVoucher(scope.row)">预览</el-button>
+            <el-button type="text" size="small" @click="downloadPartialVoucher(scope.row)">下载</el-button>
+          </template>
+        </el-table-column>
+      </el-table>
+      <div class="partial-voucher-detail-total">
+        <span>识别金额合计：<strong>{{ money(partialVoucherTotal('recognizedAmount')) }}</strong></span>
+        <span>确认金额合计：<strong>{{ money(partialVoucherTotal('confirmedAmount')) }}</strong></span>
+      </div>
+      <span slot="footer">
+        <el-button @click="partialVoucherDetailVisible = false">关闭</el-button>
       </span>
     </el-dialog>
 
@@ -630,6 +660,9 @@ export default {
       activeLoan: {},
       repaymentForm: emptyRepayment(null),
       partialRedemptionVisible: false,
+      partialVoucherDetailVisible: false,
+      partialVoucherDetailRow: {},
+      partialVoucherDetailList: [],
       partialRedemptionLoading: false,
       partialVoucherLoading: false,
       partialVoucherPending: 0,
@@ -1164,6 +1197,14 @@ export default {
     partialHistoryOtherFees (row) {
       return Number(row.storageFeeAmount || 0) + Number(row.codeScanFeeAmount || 0) + Number(row.stampTaxAmount || 0) - Number(row.depositAmount || 0) + Number(row.taxAdjustAmount || 0) + Number(row.grossWeightFeeAmount || 0) + Number(row.otherFeeAmount || 0)
     },
+    partialVoucherTotal (field) {
+      return (this.partialVoucherDetailList || []).reduce((sum, item) => sum + Number(item[field] || 0), 0)
+    },
+    showPartialVoucherDetail (row) {
+      this.partialVoucherDetailRow = row || {}
+      this.partialVoucherDetailList = row && row.voucherList ? row.voucherList : []
+      this.partialVoucherDetailVisible = true
+    },
     previewPartialVoucher (voucher) {
       if (!voucher || !voucher.id) return
       const token = this.$cookie.get('token') || ''
@@ -1562,6 +1603,9 @@ export default {
 .partial-history-vouchers { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; }
 .partial-history-voucher { white-space: nowrap; }
 .partial-history-voucher .el-button + .el-button { margin-left: 4px; }
+.partial-voucher-detail-header { margin-bottom: 12px; color: #606266; }
+.partial-voucher-detail-total { display: flex; justify-content: flex-end; gap: 28px; padding-top: 12px; color: #606266; }
+.partial-voucher-detail-total strong { color: #17b3a3; font-size: 16px; }
 /deep/ .partial-redemption-dialog .el-dialog__body { max-height: calc(100vh - 150px); overflow-y: auto; padding-top: 10px; }
 /deep/ .partial-redemption-dialog .el-dialog__footer { border-top: 1px solid #ebeef5; padding-top: 12px; }
 </style>
