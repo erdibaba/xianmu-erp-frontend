@@ -93,7 +93,7 @@
           <span class="fee-section__index">03</span>
           <div>
             <div class="fee-section__title">附加服务费用</div>
-            <div class="fee-section__description">扫码、缠膜、存货人变更、重复上下架、分拣和分色费用</div>
+            <div class="fee-section__description">维护库存成本使用的一次性附加费，货转费按存货人变更费维护，打托费按缠膜费维护</div>
           </div>
         </div>
         <el-row :gutter="14">
@@ -152,6 +152,84 @@
               <div class="fee-unit-row">
                 <el-input-number v-model="dataForm.sortingFee" :precision="2" :min="0" :controls="false"></el-input-number>
                 <el-select v-model="dataForm.sortingFeeUnit">
+                  <el-option label="元/吨" value="TON"></el-option>
+                  <el-option label="元/箱" value="BOX"></el-option>
+                  <el-option label="元/托" value="PALLET"></el-option>
+                  <el-option label="元/柜" value="CONTAINER"></el-option>
+                </el-select>
+              </div>
+            </el-form-item>
+          </el-col>
+          <el-col :span="12">
+            <el-form-item label="贴标费">
+              <div class="fee-unit-row">
+                <el-input-number v-model="dataForm.labelingFee" :precision="2" :min="0" :controls="false"></el-input-number>
+                <el-select v-model="dataForm.labelingFeeUnit">
+                  <el-option label="元/吨" value="TON"></el-option>
+                  <el-option label="元/箱" value="BOX"></el-option>
+                  <el-option label="元/托" value="PALLET"></el-option>
+                  <el-option label="元/柜" value="CONTAINER"></el-option>
+                </el-select>
+              </div>
+            </el-form-item>
+          </el-col>
+          <el-col :span="12">
+            <el-form-item label="对掏费">
+              <div class="fee-unit-row">
+                <el-input-number v-model="dataForm.directTransferFee" :precision="2" :min="0" :controls="false"></el-input-number>
+                <el-select v-model="dataForm.directTransferFeeUnit">
+                  <el-option label="元/吨" value="TON"></el-option>
+                  <el-option label="元/箱" value="BOX"></el-option>
+                  <el-option label="元/托" value="PALLET"></el-option>
+                  <el-option label="元/柜" value="CONTAINER"></el-option>
+                </el-select>
+              </div>
+            </el-form-item>
+          </el-col>
+          <el-col :span="12">
+            <el-form-item label="单箱称重费">
+              <div class="fee-unit-row">
+                <el-input-number v-model="dataForm.singleBoxWeighingFee" :precision="2" :min="0" :controls="false"></el-input-number>
+                <el-select v-model="dataForm.singleBoxWeighingFeeUnit">
+                  <el-option label="元/吨" value="TON"></el-option>
+                  <el-option label="元/箱" value="BOX"></el-option>
+                  <el-option label="元/托" value="PALLET"></el-option>
+                  <el-option label="元/柜" value="CONTAINER"></el-option>
+                </el-select>
+              </div>
+            </el-form-item>
+          </el-col>
+          <el-col :span="12">
+            <el-form-item label="标签制作费">
+              <div class="fee-unit-row">
+                <el-input-number v-model="dataForm.labelMakingFee" :precision="2" :min="0" :controls="false"></el-input-number>
+                <el-select v-model="dataForm.labelMakingFeeUnit">
+                  <el-option label="元/吨" value="TON"></el-option>
+                  <el-option label="元/箱" value="BOX"></el-option>
+                  <el-option label="元/托" value="PALLET"></el-option>
+                  <el-option label="元/柜" value="CONTAINER"></el-option>
+                </el-select>
+              </div>
+            </el-form-item>
+          </el-col>
+          <el-col :span="12">
+            <el-form-item label="胶带封箱费">
+              <div class="fee-unit-row">
+                <el-input-number v-model="dataForm.tapeSealingFee" :precision="2" :min="0" :controls="false"></el-input-number>
+                <el-select v-model="dataForm.tapeSealingFeeUnit">
+                  <el-option label="元/吨" value="TON"></el-option>
+                  <el-option label="元/箱" value="BOX"></el-option>
+                  <el-option label="元/托" value="PALLET"></el-option>
+                  <el-option label="元/柜" value="CONTAINER"></el-option>
+                </el-select>
+              </div>
+            </el-form-item>
+          </el-col>
+          <el-col :span="12">
+            <el-form-item label="拍照费">
+              <div class="fee-unit-row">
+                <el-input-number v-model="dataForm.photoFee" :precision="2" :min="0" :controls="false"></el-input-number>
+                <el-select v-model="dataForm.photoFeeUnit">
                   <el-option label="元/吨" value="TON"></el-option>
                   <el-option label="元/箱" value="BOX"></el-option>
                   <el-option label="元/托" value="PALLET"></el-option>
@@ -255,6 +333,24 @@
       <el-table-column label="存货人变更" width="130" align="right" header-align="center">
         <template slot-scope="scope">{{ feeWithUnit(scope.row.ownerChangeFee, scope.row.ownerChangeFeeUnit) }}</template>
       </el-table-column>
+      <el-table-column label="贴标费" width="120" align="right" header-align="center">
+        <template slot-scope="scope">{{ feeWithUnit(scope.row.labelingFee, scope.row.labelingFeeUnit) }}</template>
+      </el-table-column>
+      <el-table-column label="对掏费" width="120" align="right" header-align="center">
+        <template slot-scope="scope">{{ feeWithUnit(scope.row.directTransferFee, scope.row.directTransferFeeUnit) }}</template>
+      </el-table-column>
+      <el-table-column label="单箱称重费" width="130" align="right" header-align="center">
+        <template slot-scope="scope">{{ feeWithUnit(scope.row.singleBoxWeighingFee, scope.row.singleBoxWeighingFeeUnit) }}</template>
+      </el-table-column>
+      <el-table-column label="标签制作费" width="130" align="right" header-align="center">
+        <template slot-scope="scope">{{ feeWithUnit(scope.row.labelMakingFee, scope.row.labelMakingFeeUnit) }}</template>
+      </el-table-column>
+      <el-table-column label="胶带封箱费" width="130" align="right" header-align="center">
+        <template slot-scope="scope">{{ feeWithUnit(scope.row.tapeSealingFee, scope.row.tapeSealingFeeUnit) }}</template>
+      </el-table-column>
+      <el-table-column label="拍照费" width="120" align="right" header-align="center">
+        <template slot-scope="scope">{{ feeWithUnit(scope.row.photoFee, scope.row.photoFeeUnit) }}</template>
+      </el-table-column>
       <el-table-column label="分色费阶梯" min-width="220" show-overflow-tooltip>
         <template slot-scope="scope">{{ colorFeeSummary(scope.row.colorFeeTierList) }}</template>
       </el-table-column>
@@ -301,6 +397,18 @@
     repeatedHandlingFeeUnit: 'PALLET',
     ownerChangeFee: 0,
     ownerChangeFeeUnit: 'CONTAINER',
+    labelingFee: 0,
+    labelingFeeUnit: 'BOX',
+    directTransferFee: 0,
+    directTransferFeeUnit: 'CONTAINER',
+    singleBoxWeighingFee: 0,
+    singleBoxWeighingFeeUnit: 'BOX',
+    labelMakingFee: 0,
+    labelMakingFeeUnit: 'BOX',
+    tapeSealingFee: 0,
+    tapeSealingFeeUnit: 'BOX',
+    photoFee: 0,
+    photoFeeUnit: 'CONTAINER',
     colorFeeTierList: [],
     status: 1,
     remark: ''
