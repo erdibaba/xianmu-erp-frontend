@@ -4,7 +4,7 @@
     :close-on-click-modal="false"
     :visible.sync="visible"
     width="96%"
-    top="3vh"
+    top="1.5vh"
     custom-class="sale-order-dialog-modal">
     <div ref="saleOrderScroll" class="sale-order-dialog" v-loading.fullscreen.lock="dialogLoading">
       <el-form
@@ -1300,7 +1300,7 @@
                   <el-table :data="scope.row.planItemList" border size="mini" class="attachment-table outbound-history-detail-table">
                     <el-table-column type="index" label="序号" width="55" align="center"></el-table-column>
                     <el-table-column prop="productCode" label="产品编码" width="105"></el-table-column>
-                    <el-table-column label="品名" min-width="160" show-overflow-tooltip>
+                    <el-table-column label="品名" width="180" show-overflow-tooltip>
                       <template slot-scope="itemScope">{{ saleProductDisplayName(itemScope.row) }}</template>
                     </el-table-column>
                     <el-table-column prop="containerNo" label="柜号" width="130" show-overflow-tooltip></el-table-column>
@@ -1314,7 +1314,7 @@
                   <el-table :data="scope.row.receiptItemList" border size="mini" class="attachment-table outbound-history-detail-table">
                     <el-table-column type="index" label="序号" width="55" align="center"></el-table-column>
                     <el-table-column prop="productCode" label="系统编码" width="110"></el-table-column>
-                    <el-table-column label="品名" min-width="170" show-overflow-tooltip>
+                    <el-table-column label="品名" width="180" show-overflow-tooltip>
                       <template slot-scope="itemScope">{{ saleProductDisplayName(itemScope.row) }}</template>
                     </el-table-column>
                     <el-table-column prop="containerNo" label="柜号" width="130" show-overflow-tooltip></el-table-column>
@@ -5230,8 +5230,8 @@ export default {
 <style scoped>
 .sale-order-dialog {
   box-sizing: border-box;
-  height: calc(94vh - 180px);
-  max-height: calc(94vh - 180px);
+  height: calc(97vh - 135px);
+  max-height: calc(97vh - 135px);
   overflow-y: auto;
   overflow-x: hidden;
   padding: 0 8px 28px 0;
@@ -5271,6 +5271,16 @@ export default {
 
 .attachment-table /deep/ .el-table__body-wrapper {
   max-height: 220px;
+  overflow-y: auto;
+}
+
+.outbound-history-table /deep/ > .el-table__body-wrapper {
+  max-height: none;
+  overflow-y: visible;
+}
+
+.outbound-history-detail-table /deep/ > .el-table__body-wrapper {
+  max-height: 250px;
   overflow-y: auto;
 }
 
