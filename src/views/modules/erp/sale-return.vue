@@ -59,6 +59,7 @@
           </el-row>
         </el-form>
         <div class="section-title">退货明细</div>
+        <div class="return-quantity-tip">箱数支持3位小数；仅退重量时箱数填0，重量须大于0。箱数、重量均不能超过当前可退数量。</div>
         <el-table class="return-items-table" :data="form.itemList" border stripe height="330">
           <el-table-column type="index" label="序号" width="55" align="center"></el-table-column>
           <el-table-column prop="productCode" label="产品编码" width="95"></el-table-column>
@@ -69,8 +70,8 @@
           <el-table-column prop="productionDate" label="生产日期" width="105"></el-table-column>
           <el-table-column label="可退箱数" width="90" align="right"><template slot-scope="s">{{ numberText(s.row.returnableBoxes != null ? s.row.returnableBoxes : s.row.returnBoxes, 3) }}</template></el-table-column>
           <el-table-column label="可退重量KG" width="110" align="right"><template slot-scope="s">{{ numberText(s.row.returnableWeightKg != null ? s.row.returnableWeightKg : s.row.returnWeightKg, 3) }}</template></el-table-column>
-          <el-table-column label="本次退货箱数" width="145"><template slot-scope="s"><el-input-number v-model="s.row.returnBoxes" :min="0" :max="Number(s.row.returnableBoxes || s.row.shippedBoxes || 0)" :precision="0" :controls="false" :disabled="readonly" style="width:125px" @change="boxesChanged(s.row)"></el-input-number></template></el-table-column>
-          <el-table-column label="本次退货重量KG" width="160"><template slot-scope="s"><el-input-number v-model="s.row.returnWeightKg" :min="0" :max="Number(s.row.returnableWeightKg || s.row.shippedWeightKg || 0)" :precision="3" :controls="false" :disabled="readonly" style="width:140px"></el-input-number></template></el-table-column>
+          <el-table-column label="本次退货箱数" width="145"><template slot-scope="s"><el-input-number v-model="s.row.returnBoxes" :min="0" :max="quantityLimit(s.row, 'returnableBoxes', 'shippedBoxes')" :precision="3" :step="0.001" :controls="false" :disabled="readonly" style="width:125px" @change="boxesChanged(s.row)"></el-input-number></template></el-table-column>
+          <el-table-column label="本次退货重量KG" width="160"><template slot-scope="s"><el-input-number v-model="s.row.returnWeightKg" :min="0" :max="quantityLimit(s.row, 'returnableWeightKg', 'shippedWeightKg')" :precision="3" :controls="false" :disabled="readonly" style="width:140px"></el-input-number></template></el-table-column>
         </el-table>
         <div class="section-title">退款凭证归档</div>
         <el-upload v-if="!readonly" action="#" multiple :auto-upload="false" :file-list="uploadFiles" :on-change="fileChanged" :on-remove="fileRemoved"><el-button size="small" type="primary">选择退款凭证</el-button><span slot="tip" class="el-upload__tip">仅在选择“有退款”时必传；先保存草稿后自动归档。</span></el-upload>
@@ -136,7 +137,15 @@ export default {
     loadBatches () { if (!this.form.saleOrderId) return; this.$http({ url: this.$http.adornUrl('/erp/sale-return/batches'), method: 'get', params: this.$http.adornParams({ saleOrderId: this.form.saleOrderId }) }).then(({ data }) => { if (data && data.code === 0) this.batchOptions = data.list || [] }) },
     batchChanged () { if (!this.form.outboundBatchId) return; this.dialogLoading = true; this.$http({ url: this.$http.adornUrl('/erp/sale-return/returnable-items'), method: 'get', params: this.$http.adornParams({ saleOrderId: this.form.saleOrderId, batchId: this.form.outboundBatchId }) }).then(({ data }) => { if (data && data.code === 0) this.form.itemList = (data.list || []).map(i => Object.assign({}, i, { returnBoxes: 0, returnWeightKg: 0 })) }).finally(() => { this.dialogLoading = false }) },
     ownershipChanged (id) { const owner = this.ownershipOptions.find(o => String(o.id) === String(id)); this.form.targetOwnershipName = owner ? owner.partnerName : '' },
-    boxesChanged (row) { if (!row.shippedBoxes || !row.shippedWeightKg) return; row.returnWeightKg = Number((Number(row.shippedWeightKg) * Number(row.returnBoxes || 0) / Number(row.shippedBoxes)).toFixed(3)) },
+    quantityLimit (row, remaining, shipped) { return Number(row[remaining] != null ? row[remaining] : (row[shipped] || 0)) },
+    boxesChanged (row) {
+      const boxes = Number(row.returnBoxes || 0)
+      if (boxes <= 0) return
+      const availableBoxes = this.quantityLimit(row, 'returnableBoxes', 'shippedBoxes')
+      const availableWeight = this.quantityLimit(row, 'returnableWeightKg', 'shippedWeightKg')
+      if (availableBoxes <= 0 || boxes > availableBoxes) return
+      row.returnWeightKg = boxes === availableBoxes ? availableWeight : Number((availableWeight * boxes / availableBoxes).toFixed(3))
+    },
     openCreate () { this.form = blank(); this.readonly = false; this.uploadFiles = []; this.saleOrderOptions = []; this.batchOptions = []; this.dialogVisible = true; this.searchSaleOrders(''); this.searchOwnership('') },
     openDetail (id, readonly) { this.readonly = readonly; this.dialogVisible = true; this.dialogLoading = true; this.uploadFiles = []; this.$http({ url: this.$http.adornUrl('/erp/sale-return/info/' + id), method: 'get' }).then(({ data }) => { if (data && data.code === 0) { this.form = data.saleReturn; this.loadBatches(); this.searchOwnership('') } else this.$message.error((data && data.msg) || '加载失败') }).finally(() => { this.dialogLoading = false }) },
     fileChanged (file, list) { this.uploadFiles = list },
@@ -151,5 +160,6 @@ export default {
 
 <style scoped>
 .section-title { margin: 16px 0 10px; padding-left: 10px; border-left: 3px solid #1686a0; color: #173b4a; font-weight: 700; }
+.return-quantity-tip { margin-bottom: 8px; color: #606266; font-size: 12px; }
 .el-pagination { margin-top: 14px; text-align: right; }
 </style>
