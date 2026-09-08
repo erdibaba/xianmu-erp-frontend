@@ -23,10 +23,11 @@
       <el-table-column prop="targetOwnershipName" label="退回货权" min-width="180" show-overflow-tooltip></el-table-column>
       <el-table-column label="退款" width="120" align="center"><template slot-scope="s">{{ Number(s.row.hasRefund || 0) === 1 ? ('是 / ' + money(s.row.refundAmount)) : '否' }}</template></el-table-column>
       <el-table-column label="状态" width="90" align="center"><template slot-scope="s"><el-tag :type="Number(s.row.status) === 1 ? 'success' : 'warning'">{{ Number(s.row.status) === 1 ? '已确认' : '草稿' }}</el-tag></template></el-table-column>
-      <el-table-column fixed="right" label="操作" width="160" align="center">
+      <el-table-column fixed="right" label="操作" width="235" align="center">
         <template slot-scope="s">
           <el-button type="text" size="small" @click="openDetail(s.row.id, Number(s.row.status) === 1)">{{ Number(s.row.status) === 1 ? '详情' : '修改' }}</el-button>
           <el-button v-if="Number(s.row.status) === 0 && isAuth('erp:sale-return:confirm')" type="text" size="small" @click="confirmReturn(s.row.id)">确认退货</el-button>
+          <el-button v-if="Number(s.row.status) === 1 && isAuth('erp:sale-return:revoke-delete')" type="text" size="small" :disabled="revoking" style="color:#f56c6c" @click="revokeDelete(s.row)">撤回并删除</el-button>
         </template>
       </el-table-column>
     </el-table>
@@ -99,6 +100,7 @@ export default {
       dialogVisible: false,
       dialogLoading: false,
       saving: false,
+      revoking: false,
       readonly: false,
       form: blank(),
       saleOrderOptions: [],
@@ -118,6 +120,26 @@ export default {
   },
   activated () { this.loadWarehouses(); this.searchOwnership(''); this.getDataList() },
   methods: {
+    async revokeDelete (row) {
+      if (this.revoking) return
+      this.revoking = true
+      try {
+        const response = await this.$http({ url: this.$http.adornUrl('/erp/sale-return/info/' + row.id), method: 'get' })
+        if (!response.data || response.data.code !== 0) throw new Error((response.data && response.data.msg) || '加载退货明细失败')
+        const items = (response.data.saleReturn && response.data.saleReturn.itemList) || []
+        if (!items.length) throw new Error('退货明细缺失，请核对后再撤回')
+        const boxes = items.reduce((sum, item) => sum + Number(item.returnBoxes || 0), 0).toFixed(3)
+        const weight = items.reduce((sum, item) => sum + Number(item.returnWeightKg || 0), 0).toFixed(6)
+        const { value } = await this.$prompt('彻底删除退货单 ' + row.returnNo + '，请填写撤回原因。', '撤回退货', { inputType: 'textarea', inputValidator: v => !!(v && v.trim() && v.trim().length <= 500), inputErrorMessage: '请填写撤回原因（最多500字）', closeOnClickModal: false })
+        await this.$confirm('将永久删除该退货单及明细、附件关联，撤销回补库存 ' + boxes + '箱 / ' + weight + 'KG。已实际退款不会自动追回，原销售和出库保持不变。存在后续占用、出库、转仓或融资时会拒绝操作。确认继续？', '二次确认：彻底删除', { type: 'warning', confirmButtonText: '确认撤回并删除', closeOnClickModal: false })
+        const { data } = await this.$http({ url: this.$http.adornUrl('/erp/sale-return/revoke-delete/' + row.id), method: 'post', data: this.$http.adornData({ reason: value.trim(), confirmed: true }) })
+        if (!data || data.code !== 0) throw new Error((data && data.msg) || '撤回删除失败')
+        this.$message.success('退货单已删除，回补库存已撤销')
+        this.search()
+      } catch (e) {
+        if (e !== 'cancel' && e !== 'close') this.$message.error(e.message || '撤回删除失败')
+      } finally { this.revoking = false }
+    },
     money (v) { return Number(v || 0).toFixed(2) },
     numberText (v, p) { return Number(v || 0).toFixed(p) },
     search () { this.pageIndex = 1; this.getDataList() },
