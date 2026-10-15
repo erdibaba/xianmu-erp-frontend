@@ -190,6 +190,7 @@
       <el-table-column fixed="right" label="操作" width="220" align="center" class-name="operation-column">
         <template slot-scope="scope">
           <div class="action-wrap">
+            <el-button v-if="isAuth('erp:tradeorder:info')" type="text" size="small" @click="viewHandle(scope.row.id)">详情</el-button>
             <el-button
               v-if="isAuth('erp:tradeorder:update')"
               type="text"

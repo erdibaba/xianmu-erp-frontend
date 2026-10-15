@@ -21,6 +21,7 @@
           reserve-keyword
           :loading="optionLoading.contract"
           :remote-method="keyword => remoteOptions('contract', keyword)"
+          @visible-change="visible => optionVisibleChange('contract', visible)"
           popper-class="sales-inventory-mobile-dropdown"
           @touchstart.native.capture="unlockMobileSelectInput('contractSelect')"
           placeholder="确认函合同号">
@@ -36,6 +37,7 @@
           reserve-keyword
           :loading="optionLoading.product"
           :remote-method="keyword => remoteOptions('product', keyword)"
+          @visible-change="visible => optionVisibleChange('product', visible)"
           popper-class="sales-inventory-mobile-dropdown"
           @touchstart.native.capture="unlockMobileSelectInput('productSelect')"
           placeholder="产品编码 / 市场流通名称">
@@ -52,6 +54,7 @@
           reserve-keyword
           :loading="optionLoading.container"
           :remote-method="keyword => remoteOptions('container', keyword)"
+          @visible-change="visible => optionVisibleChange('container', visible)"
           popper-class="sales-inventory-mobile-dropdown"
           placeholder="柜号（可多选）">
           <el-option v-for="item in containerOptions" :key="item.value" :label="item.label" :value="item.value"></el-option>
@@ -66,6 +69,7 @@
           reserve-keyword
           :loading="optionLoading.ownership"
           :remote-method="keyword => remoteOptions('ownership', keyword)"
+          @visible-change="visible => optionVisibleChange('ownership', visible)"
           popper-class="sales-inventory-mobile-dropdown"
           @touchstart.native.capture="unlockMobileSelectInput('ownershipSelect')"
           placeholder="货权">
@@ -138,6 +142,7 @@
             <div><dt>柜号</dt><dd>{{ item.containerNos || '-' }}</dd></div>
             <div><dt>温区</dt><dd>{{ item.temperatureZone || '-' }}</dd></div>
             <div v-if="inventoryType === 'spot'"><dt>仓库</dt><dd>{{ item.warehouseNames || '-' }}</dd></div>
+            <div v-if="inventoryType === 'spot'"><dt>{{ item.costPriceWeighted ? '成本价（在库加权）' : '成本价' }}</dt><dd>{{ costPriceText(item) }}</dd></div>
             <div><dt>预计到港</dt><dd>{{ dateText(item.expectedArrivalDate) }}</dd></div>
             <div><dt>保质期起算日</dt><dd>{{ dateText(item.productionDate) }}</dd></div>
           </dl>
@@ -159,6 +164,7 @@
           <span>{{ currentRow.productCode || '-' }}</span>
           <strong>{{ currentRow.marketCirculationName || currentRow.productName || '-' }}</strong>
           <em>{{ currentRow.contractNo || '-' }}</em>
+          <span v-if="inventoryType === 'spot'">{{ currentRow.costPriceWeighted ? '成本价（在库加权）' : '成本价' }}：{{ costPriceText(currentRow) }}</span>
         </div>
         <div v-loading="detailLoading" class="detail-list">
           <el-empty v-if="!detailList.length && !detailLoading" description="暂无批次明细"></el-empty>
@@ -214,6 +220,11 @@
         },
         dataList: [],
         dataListLoading: false,
+        pricesLoading: false,
+        pricesFailed: false,
+        querySeq: 0,
+        optionRequestIds: {},
+        optionTimers: {},
         detailDialogVisible: false,
         detailLoading: false,
         detailList: [],
@@ -223,8 +234,11 @@
     activated () {
       this.loadTemperatureScope()
       this.loadWarehouses()
-      this.primeOptions()
       this.getDataList()
+    },
+    beforeDestroy () {
+      this.querySeq++
+      Object.keys(this.optionTimers).forEach(key => clearTimeout(this.optionTimers[key]))
     },
     methods: {
       loadTemperatureScope () {
@@ -268,23 +282,54 @@
         }, extra || {})
       },
       getDataList () {
+        const requestId = ++this.querySeq
+        const params = this.requestParams()
+        this.pricesLoading = false
+        this.pricesFailed = false
         this.dataListLoading = true
-        this.$http({
+        return this.$http({
           url: this.$http.adornUrl('/erp/inventory-cost/mobile/list'),
           method: 'get',
-          params: this.$http.adornParams(this.requestParams())
+          params: this.$http.adornParams(Object.assign({}, params, { deferPrices: 1 }))
         }).then(({ data }) => {
+          if (requestId !== this.querySeq) return
           if (data && data.code === 0) {
-            this.dataList = data.list || []
+            this.dataList = (data.list || []).map(item => Object.assign({ costPriceKg: null, suggestedSalePriceKg: null, costPriceWeighted: false }, item))
+            if (params.inventoryType === 'spot' && this.dataList.length) this.loadPrices(params, requestId)
           } else {
             this.dataList = []
             this.$message.error((data && data.msg) || '获取销售库存失败')
           }
         }).catch(() => {
+          if (requestId !== this.querySeq) return
           this.dataList = []
           this.$message.error('获取销售库存失败，请检查后端服务')
         }).finally(() => {
-          this.dataListLoading = false
+          if (requestId === this.querySeq) this.dataListLoading = false
+        })
+      },
+      loadPrices (params, requestId) {
+        this.pricesLoading = true
+        return this.$http({
+          url: this.$http.adornUrl('/erp/inventory-cost/mobile/prices'),
+          method: 'get',
+          params: this.$http.adornParams(params)
+        }).then(({ data }) => {
+          if (requestId !== this.querySeq) return
+          if (!data || data.code !== 0) throw new Error((data && data.msg) || '价格查询失败')
+          const prices = new Map((data.list || []).map(item => [this.cardKey(item), item]))
+          this.dataList.forEach(item => {
+            const price = prices.get(this.cardKey(item)) || {}
+            item.costPriceKg = price.costPriceKg === undefined ? null : price.costPriceKg
+            item.suggestedSalePriceKg = price.suggestedSalePriceKg === undefined ? null : price.suggestedSalePriceKg
+            item.costPriceWeighted = !!price.costPriceWeighted
+          })
+        }).catch(error => {
+          if (requestId !== this.querySeq) return
+          this.pricesFailed = true
+          this.$message.error(error.message || '成本价查询失败，请重新查询')
+        }).finally(() => {
+          if (requestId === this.querySeq) this.pricesLoading = false
         })
       },
       openDetailDialog (row) {
@@ -317,13 +362,11 @@
         this.inventoryType = type
         this.queryForm = this.emptyQuery()
         this.clearOptions()
-        this.primeOptions()
         this.getDataList()
       },
       resetQuery () {
         this.queryForm = this.emptyQuery()
         this.clearOptions()
-        this.primeOptions()
         this.getDataList()
       },
       warehouseChange () {
@@ -332,20 +375,28 @@
         this.remoteOptions('container', '')
       },
       clearOptions () {
+        Object.keys(this.optionTimers).forEach(key => clearTimeout(this.optionTimers[key]))
+        ;['contract', 'product', 'container', 'ownership'].forEach(key => {
+          this.optionRequestIds[key] = (this.optionRequestIds[key] || 0) + 1
+          this.$set(this.optionLoading, key, false)
+        })
         this.contractOptions = []
         this.productOptions = []
         this.containerOptions = []
         this.ownershipOptions = []
       },
-      primeOptions () {
-        this.remoteOptions('contract', '')
-        this.remoteOptions('product', '')
-        this.remoteOptions('container', '')
-        this.remoteOptions('ownership', '')
+      optionVisibleChange (optionType, visible) {
+        if (visible) this.remoteOptions(optionType, '')
       },
       remoteOptions (optionType, keyword) {
+        clearTimeout(this.optionTimers[optionType])
+        const requestId = (this.optionRequestIds[optionType] || 0) + 1
+        this.optionRequestIds[optionType] = requestId
+        this.optionTimers[optionType] = setTimeout(() => this.loadOptions(optionType, keyword, requestId), 250)
+      },
+      loadOptions (optionType, keyword, requestId) {
         this.$set(this.optionLoading, optionType, true)
-        this.$http({
+        return this.$http({
           url: this.$http.adornUrl('/erp/inventory-cost/mobile/options'),
           method: 'get',
           params: this.$http.adornParams(this.requestParams({
@@ -353,11 +404,14 @@
             keyword: keyword || ''
           }))
         }).then(({ data }) => {
+          if (this.optionRequestIds[optionType] !== requestId) return
           const list = data && data.code === 0 ? (data.list || []) : []
           const property = `${optionType}Options`
           this[property] = this.mergeSelectedOptions(optionType, list)
+        }).catch(() => {
+          if (this.optionRequestIds[optionType] === requestId) this.$message.error('获取筛选项失败，请重试')
         }).finally(() => {
-          this.$set(this.optionLoading, optionType, false)
+          if (this.optionRequestIds[optionType] === requestId) this.$set(this.optionLoading, optionType, false)
         })
       },
       mergeSelectedOptions (optionType, list) {
@@ -390,8 +444,16 @@
         return [item.contractNo, item.containerNo, item.factoryNo, item.productionDate, item.expiryDate, index].join('-')
       },
       suggestedPriceText (item) {
+        if (this.pricesLoading) return '计算中'
+        if (this.pricesFailed) return '查询失败'
         const value = item && item.suggestedSalePriceKg
         return value === null || value === undefined || value === '' ? '待维护' : `${this.numberText(value, 4)} 元/KG`
+      },
+      costPriceText (item) {
+        if (this.pricesLoading) return '计算中'
+        if (this.pricesFailed) return '查询失败'
+        const value = item && item.costPriceKg
+        return value === null || value === undefined || value === '' ? '待核算' : `${this.numberText(value, 2)} 元/KG`
       },
       numberText (value, digits) {
         const number = Number(value || 0)

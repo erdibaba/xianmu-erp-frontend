@@ -462,7 +462,7 @@
         </el-pagination>
       </el-tab-pane>
 
-      <el-tab-pane label="预售单库存" name="presale">
+      <el-tab-pane v-if="!dataScopeReadonly" label="预售单库存" name="presale" lazy>
         <presale-inventory embedded></presale-inventory>
       </el-tab-pane>
 
