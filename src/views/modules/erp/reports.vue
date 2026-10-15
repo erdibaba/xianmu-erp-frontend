@@ -32,10 +32,20 @@
       <div class="export-job" v-for="job in exportJobs" :key="job.id">
         <span>{{ job.createdAt | exportTime }}</span><span>{{ job.message }}</span>
         <el-button v-if="job.status === 'DONE'" type="text" @click="downloadExport(job)">下载</el-button>
-        <el-button v-if="job.status === 'FAILED'" type="text" @click="submitExportJob">重新提交</el-button>
+        <el-button v-if="job.status === 'FAILED'" type="text" @click="submitExportJob(job.params)">重新提交</el-button>
       </div>
     </section>
+    <el-dialog title="选择导出的Sheet" :visible.sync="sheetDialog" width="min(560px, 94vw)" :close-on-click-modal="false">
+      <el-checkbox-group v-model="selectedSheets">
+        <el-checkbox label="detail">出库批次明细</el-checkbox>
+        <el-checkbox label="summary">出库批次汇总</el-checkbox>
+        <el-checkbox label="sales">销售单明细</el-checkbox>
+      </el-checkbox-group>
+      <p>销售单明细包含全部销售单，不受出库日期及批次创建时间限制；其他筛选条件仍然生效。</p>
+      <span slot="footer"><el-button :disabled="loading" @click="sheetDialog = false">取消</el-button><el-button type="primary" :loading="loading" :disabled="!selectedSheets.length" @click="confirmExport">确认导出</el-button></span>
+    </el-dialog>
     <section v-if="chartData" class="profit-chart">
+      <p>盈亏 = 销售金额 + 延期费用 - 采购总金额 - 本次成本费用。</p>
       <p>已纳入 {{ chartData.settled }} 个批次；另有 {{ chartData.pending }} 个批次待对账，未计入盈亏。全部待对账的二批商只显示状态，不作为零盈亏。</p>
       <p v-if="!chartData.customers.length">当前查询条件下暂无数据。</p>
       <div v-for="(page, index) in chartPages" :key="index" class="chart-page">
@@ -53,7 +63,7 @@ function defaults () {
   return { outbound: [], created: [today, today], customerName: '', productCode: '', marketName: '', includeHistory: 'true' }
 }
 export default {
-  data () { return { form: defaults(), loading: false, chartLoading: false, chartData: null, chartCaption: [], chartTime: '', exportJobs: [], exportJobError: '', exportPollTimer: null } },
+  data () { return { form: defaults(), loading: false, sheetDialog: false, selectedSheets: ['detail', 'summary'], chartLoading: false, chartData: null, chartCaption: [], chartTime: '', exportJobs: [], exportJobError: '', exportPollTimer: null } },
   filters: { exportTime (value) { return value ? new Date(value).toLocaleString('zh-CN') : '' } },
   created () { this.loadExportJobs() },
   beforeDestroy () { if (this.exportPollTimer) clearTimeout(this.exportPollTimer) },
@@ -167,23 +177,34 @@ export default {
       if (this.exportPollTimer) clearTimeout(this.exportPollTimer)
       if (this.exportJobs.some(job => job.status === 'QUEUED' || job.status === 'RUNNING')) this.exportPollTimer = setTimeout(() => this.loadExportJobs(), 2500)
     },
-    async submitExportJob () {
-      if (this.loading) return
+    async submitExportJob (savedParams) {
+      if (this.loading || !this.canExportReports) return
+      const params = savedParams || Object.assign({}, this.buildParams(), { sheets: this.selectedSheets.slice() })
+      if (params.sheets && !params.sheets.length) return this.$message.warning('请至少选择一个Sheet')
       this.loading = true
       try {
-        const response = await this.$http({ url: this.$http.adornUrl('/erp/funder-finance/reports/daily-profit/jobs'), method: 'post', data: this.$http.adornData(this.buildParams()) })
+        const response = await this.$http({ url: this.$http.adornUrl('/erp/funder-finance/reports/daily-profit/jobs'), method: 'post', data: this.$http.adornData(params) })
         if (response.data.code !== 0) throw new Error(response.data.msg || '提交导出失败')
         if (response.data.job) {
           this.exportJobs = [response.data.job].concat(this.exportJobs.filter(job => job.id !== response.data.job.id))
           this.scheduleExportPoll()
         }
         this.$message.success('已提交导出任务，可在下方查看进度')
+        this.sheetDialog = false
         await this.loadExportJobs()
       } catch (error) {
         this.$message.error(error.message || '提交导出失败')
       } finally { this.loading = false }
     },
-    exportReport () { return this.submitExportJob() },
+    exportReport () {
+      if (!this.canExportReports || this.loading) return
+      this.selectedSheets = ['detail', 'summary']
+      this.sheetDialog = true
+    },
+    confirmExport () {
+      if (!this.selectedSheets.length) return this.$message.warning('请至少选择一个Sheet')
+      return this.submitExportJob()
+    },
     async downloadExport (job) {
       try {
         const response = await this.$http({ url: this.$http.adornUrl(`/erp/funder-finance/reports/daily-profit/jobs/${job.id}/download`), method: 'get', responseType: 'blob' })
