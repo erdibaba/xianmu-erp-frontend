@@ -61,6 +61,7 @@
           <el-table-column prop="productName" label="中文名称" min-width="170" show-overflow-tooltip></el-table-column>
           <el-table-column prop="productNameEn" label="英文名称" min-width="220" show-overflow-tooltip></el-table-column>
           <el-table-column prop="marketCirculationName" label="市场流通名称" min-width="180" show-overflow-tooltip></el-table-column>
+          <el-table-column prop="suggestedSalePriceText" label="建议销售价（元/KG）" min-width="170" show-overflow-tooltip><template slot-scope="scope"><span :class="{ 'suggested-sale-price': !!scope.row.suggestedSalePriceText }">{{ inventoryPriceText(scope.row) }}</span></template></el-table-column>
           <el-table-column label="鲜转冻标识" width="150" align="center" header-align="center">
             <template slot-scope="scope">
               <el-tag v-if="isAllFreshToFrozen(scope.row)" size="small" type="danger">全部鲜转冻</el-tag>
@@ -201,6 +202,7 @@
           <el-table-column prop="containerNo" label="柜号" min-width="130" show-overflow-tooltip></el-table-column>
           <el-table-column prop="productCode" label="产品编码" min-width="110" align="center" header-align="center"></el-table-column>
           <el-table-column prop="marketCirculationName" label="市场流通名称" min-width="180" show-overflow-tooltip></el-table-column>
+          <el-table-column prop="suggestedSalePriceText" label="建议销售价（元/KG）" min-width="170" show-overflow-tooltip><template slot-scope="scope"><span :class="{ 'suggested-sale-price': !!scope.row.suggestedSalePriceText }">{{ inventoryPriceText(scope.row) }}</span></template></el-table-column>
           <el-table-column prop="productName" label="中文名称" min-width="170" show-overflow-tooltip></el-table-column>
           <el-table-column prop="productNameEn" label="英文名称" min-width="220" show-overflow-tooltip></el-table-column>
           <el-table-column prop="businessEntityName" label="业务归属主体" min-width="180" show-overflow-tooltip></el-table-column>
@@ -780,6 +782,8 @@
           total: 0
         },
         spotList: [],
+        spotRequestSeq: 0,
+        spotContainerRequestSeq: 0,
         spotContainerProductList: [],
         weightedCostList: [],
         weightedCostDetailList: [],
@@ -810,6 +814,9 @@
       this.getDataList()
     },
     methods: {
+      ownershipParams (query) {
+        return JSON.stringify(query.ownershipNames || [])
+      },
       inventoryOptionKey (scope, optionType) {
         return `${scope}:${optionType}`
       },
@@ -975,20 +982,25 @@
         return (pageState.pageIndex - 1) * pageState.pageSize + index + 1
       },
       getSpotList () {
+        const requestId = ++this.spotRequestSeq
         this.spotLoading = true
         const params = Object.assign({}, this.spotQuery, {
+          ownershipNames: this.ownershipParams(this.spotQuery),
           containerNos: this.spotQuery.containerNos.join(','),
           page: this.spotPage.pageIndex,
-          limit: this.spotPage.pageSize
+          limit: this.spotPage.pageSize,
+          deferPrices: 1
         })
-        this.$http({
+        return this.$http({
           url: this.$http.adornUrl('/erp/inventory/spot'),
           method: 'get',
           params: this.$http.adornParams(params)
         }).then(({data}) => {
+          if (requestId !== this.spotRequestSeq) return
           if (data && data.code === 0) {
-            this.spotList = data.list || []
+            this.spotList = (data.list || []).map(row => Object.assign({}, row, { _priceStatus: 'LOADING' }))
             this.applyInventoryPage('spot', data)
+            this.loadSpotPrices('spot', params, requestId)
           } else {
             this.spotList = []
             this.clearInventoryPage('spot')
@@ -996,29 +1008,35 @@
           }
           this.spotLoading = false
         }).catch(() => {
+          if (requestId !== this.spotRequestSeq) return
           this.spotList = []
           this.clearInventoryPage('spot')
           this.spotLoading = false
         })
       },
       getSpotContainerProductList () {
+        const requestId = ++this.spotContainerRequestSeq
         this.spotContainerProductLoading = true
         const inboundRange = this.spotContainerProductInboundDateRange || []
         const params = Object.assign({}, this.spotContainerProductQuery, {
+          ownershipNames: this.ownershipParams(this.spotContainerProductQuery),
           containerNos: this.spotContainerProductQuery.containerNos.join(','),
           inboundDateStart: inboundRange[0] || '',
           inboundDateEnd: inboundRange[1] || '',
           page: this.spotContainerProductPage.pageIndex,
-          limit: this.spotContainerProductPage.pageSize
+          limit: this.spotContainerProductPage.pageSize,
+          deferPrices: 1
         })
-        this.$http({
+        return this.$http({
           url: this.$http.adornUrl('/erp/inventory/spot/by-container-product'),
           method: 'get',
           params: this.$http.adornParams(params)
         }).then(({data}) => {
+          if (requestId !== this.spotContainerRequestSeq) return
           if (data && data.code === 0) {
-            this.spotContainerProductList = data.list || []
+            this.spotContainerProductList = (data.list || []).map(row => Object.assign({}, row, { _priceStatus: 'LOADING' }))
             this.applyInventoryPage('spotContainerProduct', data)
+            this.loadSpotPrices('spotContainerProduct', params, requestId)
           } else {
             this.spotContainerProductList = []
             this.clearInventoryPage('spotContainerProduct')
@@ -1026,9 +1044,44 @@
           }
           this.spotContainerProductLoading = false
         }).catch(() => {
+          if (requestId !== this.spotContainerRequestSeq) return
           this.spotContainerProductList = []
           this.clearInventoryPage('spotContainerProduct')
           this.spotContainerProductLoading = false
+        })
+      },
+      inventoryPriceKey (scope, row) {
+        const values = [row.productId, row.businessEntityId, row.businessEntityName || '', row.ownershipName || '']
+        if (scope !== 'spot') values.push(row.warehouseId, row.containerNo || '', String(row.inboundDate || '').slice(0, 10))
+        return JSON.stringify(values)
+      },
+      inventoryPriceText (row) {
+        if (row._priceStatus === 'LOADING') return '计算中'
+        if (row._priceStatus === 'ERROR') return '查询失败，请重查'
+        return row.suggestedSalePriceText || '—'
+      },
+      loadSpotPrices (scope, params, requestId) {
+        const listKey = scope === 'spot' ? 'spotList' : 'spotContainerProductList'
+        const seqKey = scope === 'spot' ? 'spotRequestSeq' : 'spotContainerRequestSeq'
+        const rows = this[listKey]
+        if (!rows.length) return Promise.resolve()
+        const priceProductIds = Array.from(new Set(rows.map(row => row.productId).filter(Boolean))).join(',')
+        return this.$http({
+          url: this.$http.adornUrl(scope === 'spot' ? '/erp/inventory/spot/prices' : '/erp/inventory/spot/by-container-product/prices'),
+          method: 'get',
+          params: this.$http.adornParams(Object.assign({}, params, { priceProductIds }))
+        }).then(({ data }) => {
+          if (requestId !== this[seqKey]) return
+          if (!data || data.code !== 0) throw new Error((data && data.msg) || '建议价查询失败')
+          const prices = new Map((data.list || []).map(row => [this.inventoryPriceKey(scope, row), row.suggestedSalePriceText]))
+          rows.forEach(row => {
+            row.suggestedSalePriceText = prices.get(this.inventoryPriceKey(scope, row)) || '—'
+            row._priceStatus = 'READY'
+          })
+        }).catch(error => {
+          if (requestId !== this[seqKey]) return
+          rows.forEach(row => { row._priceStatus = 'ERROR' })
+          this.$message.error(error.message || '建议价查询失败，请重新查询')
         })
       },
       exportSpotDetails () {

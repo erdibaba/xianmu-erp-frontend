@@ -685,38 +685,102 @@
           dateRange: []
         },
         dataList: [],
-        loading: false
+        loading: false,
+        exporting: false,
+        pageIndex: 1,
+        pageSize: 20,
+        total: 0,
+        requestSeq: 0
       }
     },
     mounted () {
       this.getDataList()
     },
     methods: {
+      recordParams () {
+        return {
+          adjustmentType: this.query.adjustmentType,
+          keyword: this.query.keyword,
+          warehouseName: this.query.warehouseName,
+          containerNo: this.query.containerNo,
+          factoryNo: this.query.factoryNo,
+          dateStart: (this.query.dateRange || [])[0] || '',
+          dateEnd: (this.query.dateRange || [])[1] || ''
+        }
+      },
+      async exportRecords () {
+        if (this.exporting) return
+        this.exporting = true
+        try {
+          const { data } = await this.$http({
+            url: this.$http.adornUrl('/erp/inventory-adjustment/records/export'),
+            method: 'get',
+            params: this.$http.adornParams(this.recordParams()),
+            responseType: 'blob'
+          })
+          if (data.type && (data.type.includes('json') || data.type.includes('text'))) {
+            const text = await data.text()
+            let message = '导出失败，请重试或重新登录'
+            try { message = JSON.parse(text).msg || message } catch (e) { }
+            throw new Error(message)
+          }
+          const url = URL.createObjectURL(data)
+          const link = document.createElement('a')
+          link.href = url
+          link.download = '库存调整记录.xlsx'
+          document.body.appendChild(link)
+          link.click()
+          link.remove()
+          setTimeout(() => URL.revokeObjectURL(url), 1000)
+        } catch (error) {
+          this.$message.error(error.message || '导出失败')
+        } finally {
+          this.exporting = false
+        }
+      },
       getDataList () {
+        const requestId = ++this.requestSeq
         this.loading = true
-        this.$http({
+        return this.$http({
           url: this.$http.adornUrl('/erp/inventory-adjustment/records'),
           method: 'get',
-          params: this.$http.adornParams({
-            adjustmentType: this.query.adjustmentType,
-            keyword: this.query.keyword,
-            warehouseName: this.query.warehouseName,
-            containerNo: this.query.containerNo,
-            factoryNo: this.query.factoryNo,
-            dateStart: (this.query.dateRange || [])[0] || '',
-            dateEnd: (this.query.dateRange || [])[1] || ''
-          })
+          params: this.$http.adornParams(Object.assign({}, this.recordParams(), { page: this.pageIndex, limit: this.pageSize }))
         }).then(({data}) => {
+          if (requestId !== this.requestSeq) return
           if (data && data.code === 0) {
-            this.dataList = data.list || []
+            const page = data.page || {}
+            this.dataList = page.list || data.list || []
+            this.total = Number(page.totalCount) || 0
+            this.pageIndex = Number(page.currPage) || 1
+            this.pageSize = Number(page.pageSize) || this.pageSize
           } else {
             this.dataList = []
+            this.total = 0
             this.$message.error((data && data.msg) || '获取调整记录失败')
           }
-          this.loading = false
         }).catch(() => {
-          this.loading = false
+          if (requestId !== this.requestSeq) return
+          this.dataList = []
+          this.total = 0
+          this.$message.error('获取调整记录失败，请重试')
+        }).finally(() => {
+          if (requestId === this.requestSeq) this.loading = false
         })
+      },
+      searchHandle () {
+        this.pageIndex = 1
+        return this.getDataList()
+      },
+      pageSizeChange (size) {
+        this.pageSize = size
+        return this.searchHandle()
+      },
+      pageChange (page) {
+        this.pageIndex = page
+        return this.getDataList()
+      },
+      rowIndex (index) {
+        return (this.pageIndex - 1) * this.pageSize + index + 1
       },
       resetQuery () {
         this.query = {
@@ -727,7 +791,7 @@
           factoryNo: '',
           dateRange: []
         }
-        this.getDataList()
+        this.searchHandle()
       },
       formatDate (value) {
         if (!value) return ''
@@ -747,20 +811,20 @@
             <el-select v-model="query.adjustmentType" clearable placeholder="调整类型" style="width: 150px;">
               <el-option label="转仓库" value="WAREHOUSE_TRANSFER"></el-option>
               <el-option label="冷鲜转冷冻" value="FRESH_TO_FROZEN"></el-option>
-              <el-option v-if="isAuth('erp:inventory-adjustment:weight')" label="重量盘盈盘亏" value="WEIGHT_GAIN_LOSS"></el-option>
+              <el-option v-if="dataScopeReadonly || isAuth('erp:inventory-adjustment:weight')" label="箱数/重量盘盈盘亏" value="WEIGHT_GAIN_LOSS"></el-option>
             </el-select>
           </el-form-item>
           <el-form-item>
-            <el-input v-model="query.keyword" placeholder="产品/柜号" clearable @keyup.enter.native="getDataList()"></el-input>
+            <el-input v-model="query.keyword" placeholder="产品/柜号" clearable @keyup.enter.native="searchHandle()"></el-input>
           </el-form-item>
           <el-form-item>
-            <el-input v-model="query.warehouseName" placeholder="仓库" clearable @keyup.enter.native="getDataList()"></el-input>
+            <el-input v-model="query.warehouseName" placeholder="仓库" clearable @keyup.enter.native="searchHandle()"></el-input>
           </el-form-item>
           <el-form-item>
-            <el-input v-model="query.containerNo" placeholder="柜号" clearable @keyup.enter.native="getDataList()"></el-input>
+            <el-input v-model="query.containerNo" placeholder="柜号" clearable @keyup.enter.native="searchHandle()"></el-input>
           </el-form-item>
           <el-form-item>
-            <el-input v-model="query.factoryNo" placeholder="厂号" clearable @keyup.enter.native="getDataList()"></el-input>
+            <el-input v-model="query.factoryNo" placeholder="厂号" clearable @keyup.enter.native="searchHandle()"></el-input>
           </el-form-item>
           <el-form-item>
             <el-date-picker
@@ -774,17 +838,21 @@
             </el-date-picker>
           </el-form-item>
           <el-form-item>
-            <el-button type="primary" @click="getDataList()">查询</el-button>
+            <el-button type="primary" @click="searchHandle()">查询</el-button>
             <el-button @click="resetQuery()">重置</el-button>
+            <el-button v-if="isAuth('erp:inventory-adjustment:list')" type="success" :loading="exporting" :disabled="exporting" @click="exportRecords()">导出Excel</el-button>
           </el-form-item>
         </el-form>
         <el-table :data="dataList" border stripe height="650" v-loading="loading">
-          <el-table-column type="index" label="序号" width="60" align="center" header-align="center"></el-table-column>
+          <el-table-column type="index" :index="rowIndex" label="序号" width="60" align="center" header-align="center"></el-table-column>
           <el-table-column prop="adjustmentNo" label="调整单号" min-width="160" show-overflow-tooltip></el-table-column>
           <el-table-column prop="adjustmentTypeName" label="调整类型" width="110" align="center" header-align="center">
             <template slot-scope="scope">
               <el-tag :type="scope.row.adjustmentType === 'FRESH_TO_FROZEN' ? 'warning' : (scope.row.adjustmentType === 'WEIGHT_GAIN_LOSS' ? 'danger' : 'success')" size="small">{{ scope.row.adjustmentTypeName }}</el-tag>
             </template>
+          </el-table-column>
+          <el-table-column prop="businessDate" label="倒库日期" width="110" align="center" header-align="center">
+            <template slot-scope="scope">{{ formatDate(scope.row.businessDate) }}</template>
           </el-table-column>
           <el-table-column prop="createTime" label="调整时间" width="165" align="center" header-align="center">
             <template slot-scope="scope">{{ formatDateTime(scope.row.createTime) }}</template>
@@ -808,6 +876,9 @@
             <template slot-scope="scope">{{ formatDate(scope.row.targetExpiryDate) }}</template>
           </el-table-column>
           <el-table-column prop="transferBoxes" label="调整箱数" width="100" align="right" header-align="center"></el-table-column>
+          <el-table-column prop="beforeBoxes" label="盘点前箱数" width="110" align="right"></el-table-column>
+          <el-table-column prop="afterBoxes" label="盘点后箱数" width="110" align="right"></el-table-column>
+          <el-table-column prop="boxVariance" label="盘盈/亏箱数" width="110" align="right"></el-table-column>
           <el-table-column prop="transferWeightKg" label="调整重量KG" width="120" align="right" header-align="center"></el-table-column>
           <el-table-column prop="beforeWeightKg" label="调整前重量KG" width="125" align="right" header-align="center">
             <template slot-scope="scope">{{ scope.row.beforeWeightKg == null ? '-' : scope.row.beforeWeightKg }}</template>
@@ -825,6 +896,15 @@
           <el-table-column prop="fileNames" label="归档原件" min-width="180" show-overflow-tooltip></el-table-column>
           <el-table-column prop="remark" label="备注" min-width="160" show-overflow-tooltip></el-table-column>
         </el-table>
+        <el-pagination
+          :current-page="pageIndex"
+          :page-size="pageSize"
+          :page-sizes="[20, 50, 100]"
+          :total="total"
+          layout="total, sizes, prev, pager, next, jumper"
+          @size-change="pageSizeChange"
+          @current-change="pageChange">
+        </el-pagination>
       </div>
     `
   }
