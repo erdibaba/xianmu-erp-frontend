@@ -1092,8 +1092,8 @@
                         </el-form-item>
                       </el-col>
                     </el-row>
-                    <el-form-item label="流水号">
-                      <el-input v-model="currentOutboundBatch.bankSerialNoModified" :disabled="!currentOutboundBatchEditable"></el-input>
+                    <el-form-item label="流水号" :required="currentOutboundBatchEditable">
+                      <el-input v-model.trim="currentOutboundBatch.bankSerialNoModified" :disabled="!currentOutboundBatchEditable" placeholder="必填，请核对或填写流水号"></el-input>
                     </el-form-item>
                     <div class="bank-slip-diff">
                       <span>本批次应收金额：¥{{ formatNumber(currentOutboundBatch.bankExpectedAmount, 2) }}</span>
@@ -2246,6 +2246,7 @@ export default {
       if (!this.currentOutboundHasReceiptFile) return '当前批次已创建，下一步上传出库回单。'
       if (this.isInternalSettlementMode && !this.currentInternalSettlementConfirmed) return '出库回单已上传，下一步确认内部结算；备注可选填。'
       if (!this.isInternalSettlementMode && !this.currentOutboundBankSlipVisible) return this.isFullPaymentMode ? '出库回单已上传，下一步上传仓储费水单。' : '出库回单已上传，下一步上传二批来款水单。'
+      if (!this.isInternalSettlementMode && !String(this.currentOutboundBatch.bankSerialNoModified || '').trim()) return '请填写流水号并保存水单确认结果，再确认批次完成。'
       if (this.currentOutboundBatchIsSelfPickup && !this.currentOutboundDisclaimerFile) return '当前为二批自提，请上传自提免责证明后再确认批次。'
       if (this.canConfirmOutboundBatch) return '单据已齐全，可以确认当前批次完成。'
       return '请先保存并核对当前批次明细，再确认批次完成。'
@@ -4813,6 +4814,10 @@ export default {
     },
     confirmOutboundBatch () {
       if (!this.currentOutboundBatch) return
+      if (!this.isInternalSettlementMode && !String(this.currentOutboundBatch.bankSerialNoModified || '').trim()) {
+        this.$message.error('请填写二批来款水单流水号，并保存水单确认结果')
+        return
+      }
       this.confirmLoading = true
       this.currentConfirmType = 'OUTBOUND_BATCH'
       const beforeConfirm = this.dataForm.outboundReceipt
@@ -4923,7 +4928,12 @@ export default {
     },
     saveOutboundBatchBankSlip () {
       const batch = this.currentOutboundBatch
-      if (!batch || !batch.id) return
+      if (!batch || !batch.id || this.bankSlipSaving) return
+      const serialNo = String(batch.bankSerialNoModified == null ? '' : batch.bankSerialNoModified).trim()
+      if (!serialNo) {
+        this.$message.error('请填写二批来款水单流水号，并保存水单确认结果')
+        return
+      }
       this.bankSlipSaving = true
       const payload = {
         id: batch.id,
@@ -4932,7 +4942,7 @@ export default {
         bankPayeeNameModified: batch.bankPayeeNameModified,
         bankAmountModified: this.parseAmountValue(batch.bankAmountModified),
         bankPaymentDateModified: batch.bankPaymentDateModified,
-        bankSerialNoModified: batch.bankSerialNoModified
+        bankSerialNoModified: serialNo
       }
       this.withGlobalLoading(this.$http({
         url: this.$http.adornUrl('/erp/saleorder/outbound/batch/bank-slip/save'),
