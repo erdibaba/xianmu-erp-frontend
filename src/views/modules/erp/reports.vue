@@ -26,6 +26,7 @@
       </el-form-item>
     </el-form>
     <el-alert :closable="false" type="info" title="日期包含起止日，两组日期同时填写取交集。产品筛选仅导出匹配明细及其分摊金额，汇总不代表完整批次。历史日期重导取最新业务数据。"></el-alert>
+    <el-alert v-if="isAuth('erp:data-scope:diao-readonly')" :closable="false" type="info" title="当前仅统计名称含精备或刁总冷库的货物，汇总仅包含这些货物对应的分摊金额。"></el-alert>
     <el-alert v-if="exportJobError" :closable="false" type="error" :title="exportJobError"></el-alert>
     <section class="export-jobs" v-if="exportJobs.length">
       <div class="export-job" v-for="job in exportJobs" :key="job.id">
@@ -42,19 +43,16 @@
         <div class="chart-scroll"><canvas ref="profitCanvas" role="img" aria-label="二批商盈亏汇总完整长图"></canvas></div>
       </div>
     </section>
-    <pending-sales-report></pending-sales-report>
   </div>
 </template>
 
 <script>
-import PendingSalesReport from './pending-sales-report'
 function defaults () {
   const now = new Date()
   const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Shanghai', year: 'numeric', month: '2-digit', day: '2-digit' }).format(now)
   return { outbound: [], created: [today, today], customerName: '', productCode: '', marketName: '', includeHistory: 'true' }
 }
 export default {
-  components: { PendingSalesReport },
   data () { return { form: defaults(), loading: false, chartLoading: false, chartData: null, chartCaption: [], chartTime: '', exportJobs: [], exportJobError: '', exportPollTimer: null } },
   filters: { exportTime (value) { return value ? new Date(value).toLocaleString('zh-CN') : '' } },
   created () { this.loadExportJobs() },
