@@ -82,9 +82,10 @@
       </el-table-column>
       <el-table-column prop="remark" label="备注" min-width="220" show-overflow-tooltip></el-table-column>
       <el-table-column prop="createTime" label="创建时间" width="160" align="center" header-align="center"></el-table-column>
-      <el-table-column fixed="right" label="操作" width="130" align="center" header-align="center">
+      <el-table-column fixed="right" label="操作" width="185" align="center" header-align="center">
         <template slot-scope="scope">
           <el-button v-if="isAuth('erp:manual-expense:info')" type="text" size="small" @click="openDialog(scope.row.id)">详情</el-button>
+          <el-button v-if="isAuth('erp:manual-expense:edit')" type="text" size="small" @click="openTextEdit(scope.row)">修改</el-button>
           <el-button v-if="isAuth('erp:manual-expense:delete')" type="text" size="small" @click="deleteHandle(scope.row.id)">删除</el-button>
         </template>
       </el-table-column>
@@ -204,6 +205,17 @@
         <el-button v-if="!dataForm.id" type="primary" :loading="submitLoading" @click="submitHandle">保存</el-button>
       </span>
     </el-dialog>
+
+    <el-dialog title="修改费用名称/备注" :visible.sync="textEditVisible" :close-on-click-modal="false"
+      :close-on-press-escape="!textEditSaving" :show-close="!textEditSaving" width="94%" custom-class="expense-text-editor" @close="closeTextEdit">
+      <el-alert title="仅修改费用名称和备注，不改变金额、合同、日期、类型及归档附件。" type="info" :closable="false" style="margin-bottom:16px"></el-alert>
+      <el-form ref="textEditForm" :model="textEditForm" :rules="textEditRules" label-width="90px" v-loading="textEditLoading">
+        <el-form-item label="费用编号"><span>{{ textEditExpenseNo }}</span></el-form-item>
+        <el-form-item label="费用名称" prop="expenseName"><el-input v-model.trim="textEditForm.expenseName" maxlength="128" show-word-limit :disabled="textEditLoading || textEditSaving"></el-input></el-form-item>
+        <el-form-item label="备注" prop="remark"><el-input v-model.trim="textEditForm.remark" type="textarea" :rows="4" maxlength="1000" show-word-limit :disabled="textEditLoading || textEditSaving"></el-input></el-form-item>
+      </el-form>
+      <span slot="footer"><el-button :disabled="textEditSaving" @click="textEditVisible=false">取消</el-button><el-button type="primary" :loading="textEditSaving" :disabled="textEditLoading || !textEditForm.id" @click="submitTextEdit">保存修改</el-button></span>
+    </el-dialog>
   </div>
 </template>
 
@@ -240,6 +252,13 @@
         confirmOptions: [],
         confirmLoading: false,
         dialogVisible: false,
+        textEditVisible: false,
+        textEditLoading: false,
+        textEditSaving: false,
+        textEditRequestSeq: 0,
+        textEditExpenseNo: '',
+        textEditForm: { id: 0, expenseName: '', remark: '' },
+        textEditRules: { expenseName: [{ required: true, whitespace: true, message: '费用名称不能为空', trigger: 'blur' }] },
         submitLoading: false,
         dataForm: defaultForm(),
         uploadFileList: [],
@@ -325,6 +344,48 @@
       },
       selectionChangeHandle (val) {
         this.dataListSelections = val
+      },
+      openTextEdit (row) {
+        if (!this.isAuth('erp:manual-expense:edit') || this.textEditSaving || !row || !row.id) return
+        const id = row.id
+        const seq = ++this.textEditRequestSeq
+        this.textEditVisible = true
+        this.textEditLoading = true
+        this.textEditExpenseNo = row.expenseNo || ''
+        this.textEditForm = { id: 0, expenseName: '', remark: '' }
+        this.$nextTick(() => { if (this.$refs.textEditForm) this.$refs.textEditForm.clearValidate() })
+        return this.$http({ url: this.$http.adornUrl(`/erp/manual-expense/edit-text/${id}`), method: 'get' }).then(({data}) => {
+          if (seq !== this.textEditRequestSeq || !this.textEditVisible) return
+          if (!data || data.code !== 0 || !data.expense || Number(data.expense.id) !== Number(id)) {
+            this.$message.error((data && data.msg) || '获取费用名称及备注失败')
+            this.textEditVisible = false
+            return
+          }
+          this.textEditForm = { id, expenseName: data.expense.expenseName || '', remark: data.expense.remark || '' }
+        }).catch(() => {
+          if (seq === this.textEditRequestSeq && this.textEditVisible) { this.$message.error('获取费用名称及备注失败'); this.textEditVisible = false }
+        }).finally(() => { if (seq === this.textEditRequestSeq) this.textEditLoading = false })
+      },
+      closeTextEdit () {
+        this.textEditRequestSeq++
+        this.textEditLoading = false
+        this.textEditForm = { id: 0, expenseName: '', remark: '' }
+      },
+      submitTextEdit () {
+        if (!this.isAuth('erp:manual-expense:edit') || !this.textEditVisible || this.textEditLoading || this.textEditSaving || !this.textEditForm.id) return
+        const seq = this.textEditRequestSeq
+        this.$refs.textEditForm.validate(valid => {
+          if (!valid || seq !== this.textEditRequestSeq || !this.textEditVisible || this.textEditSaving) return
+          this.textEditSaving = true
+          const payload = { id: this.textEditForm.id, expenseName: this.textEditForm.expenseName.trim(), remark: (this.textEditForm.remark || '').trim() }
+          this.$http({ url: this.$http.adornUrl('/erp/manual-expense/edit-text'), method: 'post', data: this.$http.adornData(payload) }).then(({data}) => {
+            if (data && data.code === 0) {
+              this.$message.success('费用名称及备注已修改')
+              this.textEditVisible = false
+              this.getDataList()
+            } else this.$message.error((data && data.msg) || '修改失败')
+          }).catch(() => { this.$message.error('修改失败，请刷新核对后重试') }).finally(() => { this.textEditSaving = false })
+        })
       },
       openDialog (id) {
         this.dialogVisible = true
@@ -514,6 +575,9 @@
 </script>
 
 <style scoped>
+  .mod-erp-manual-expense >>> .expense-text-editor {
+    max-width: 560px;
+  }
   .mod-erp-manual-expense .query-form {
     margin-top: 15px;
   }
