@@ -28,13 +28,16 @@
       </el-table-column>
       <el-table-column prop="loanNo" label="贷款编号" min-width="185"></el-table-column>
       <el-table-column label="剩余本金" width="145" align="right"><template slot-scope="scope">{{ money(scope.row.remainingPrincipal) }}</template></el-table-column>
+      <el-table-column label="保证金登记" width="160" align="center"><template slot-scope="scope">{{ scope.row.depositRequired === 1 ? (scope.row.depositMissingCount > 0 ? `待补${scope.row.depositMissingCount}个合同` : '已登记') : '不需要' }}</template></el-table-column>
+      <el-table-column label="已登记保证金" width="150" align="right"><template slot-scope="scope">{{ money(scope.row.depositTotal) }}</template></el-table-column>
       <el-table-column label="状态" width="100" align="center">
         <template slot-scope="scope"><el-tag :type="scope.row.status === 2 ? 'info' : 'warning'" size="small">{{ scope.row.status === 2 ? '贷款结清' : '融资生效' }}</el-tag></template>
       </el-table-column>
-      <el-table-column fixed="right" label="操作" width="165" align="center">
+      <el-table-column fixed="right" label="操作" width="240" align="center">
         <template slot-scope="scope">
           <el-button type="text" size="small" @click="openDetail(scope.row.id)">详情</el-button>
           <el-button type="text" size="small" @click="previewVoucher(scope.row.id)">预览水单</el-button>
+          <el-button v-if="isAuth('erp:spotfinance:deposit') && scope.row.depositRequired === 1 && scope.row.depositMissingCount > 0" type="text" size="small" @click="openDeposit(scope.row.id)">补保证金</el-button>
         </template>
       </el-table-column>
     </el-table>
@@ -43,7 +46,7 @@
       layout="total, sizes, prev, pager, next, jumper" @size-change="sizeChangeHandle" @current-change="currentChangeHandle">
     </el-pagination>
 
-    <el-dialog title="新增现货融资" :visible.sync="createVisible" width="1280px" top="5vh" :close-on-click-modal="false">
+    <el-dialog title="新增现货融资" :visible.sync="createVisible" width="1280px" top="5vh" :close-on-click-modal="false" :close-on-press-escape="!submitLoading" :show-close="!submitLoading">
       <el-alert
         title="仅可选择鲜牧货权的现货。已被销售单锁定但尚未进入出库批次的库存也允许融资；已进入出库批次的库存不会进入候选范围。"
         type="info" :closable="false" style="margin-bottom:16px">
@@ -98,6 +101,11 @@
           </el-table-column>
         </el-table>
 
+        <el-form-item label="是否需要保证金" style="margin-top:16px">
+          <el-radio-group v-model="financeForm.depositRequired" :disabled="submitLoading || depositBusy"><el-radio :label="0">不需要</el-radio><el-radio :label="1">需要</el-radio></el-radio-group>
+        </el-form-item>
+        <spot-financing-deposit-editor v-if="createVisible && financeForm.depositRequired === 1" ref="newDeposit" v-model="financeForm.depositVoucherList" :contracts="contractAllocations" :disabled="submitLoading" @busy="depositBusy = $event"></spot-financing-deposit-editor>
+
         <div class="section-head">
           <strong>选择融资库存</strong>
           <el-input v-model="candidateKeyword" clearable size="small" placeholder="产品编码/市场流通名称" style="width:240px" @keyup.enter.native="loadCandidates"></el-input>
@@ -129,7 +137,7 @@
         <div v-if="isOverReference" class="amount-warning">确认融资本金超过所选库存采购货值 {{ money(selectedReferenceAmount) }}，请核对；系统允许继续确认并保留超额标记。</div>
         <el-form-item label="备注" style="margin-top:16px"><el-input v-model="financeForm.remark" maxlength="500" show-word-limit></el-input></el-form-item>
       </el-form>
-      <span slot="footer"><el-button @click="createVisible=false">取消</el-button><el-button type="primary" :loading="submitLoading" @click="submitFinance">确认融资</el-button></span>
+      <span slot="footer"><el-button :disabled="submitLoading" @click="createVisible=false">取消</el-button><el-button type="primary" :disabled="recognizeLoading || depositBusy" :loading="submitLoading" @click="submitFinance">确认融资</el-button></span>
     </el-dialog>
 
     <el-dialog title="现货融资详情" :visible.sync="detailVisible" width="1200px" top="7vh">
@@ -151,6 +159,7 @@
         <el-table-column label="分摊本金" width="140" align="right"><template slot-scope="scope">{{ money(scope.row.allocatedPrincipal) }}</template></el-table-column>
         <el-table-column prop="loanNo" label="贷款编号" min-width="185"></el-table-column>
         <el-table-column label="剩余本金" width="140" align="right"><template slot-scope="scope">{{ money(scope.row.remainingPrincipal) }}</template></el-table-column>
+        <el-table-column label="保证金登记金额" width="145" align="right"><template slot-scope="scope">{{ scope.row.depositAmount == null ? (detailData.depositRequired === 1 ? '未登记' : '不需要') : money(scope.row.depositAmount) }}</template></el-table-column>
         <el-table-column label="状态" width="100" align="center"><template slot-scope="scope">{{ scope.row.status === 2 ? '贷款结清' : '融资生效' }}</template></el-table-column>
       </el-table>
       <el-table :data="detailData.itemList || []" border height="360" style="margin-top:16px">
@@ -168,13 +177,34 @@
         <el-table-column label="含税采购单价" width="125" align="right"><template slot-scope="scope">{{ price(scope.row.purchaseUnitPrice) }}</template></el-table-column>
         <el-table-column label="参考货值" width="130" align="right"><template slot-scope="scope">{{ money(scope.row.referenceAmount) }}</template></el-table-column>
       </el-table>
+      <div class="section-head" style="margin-top:20px"><strong>保证金付款登记</strong><span>{{ detailData.depositRequired === 1 ? '需要保证金' : '不需要保证金' }} · 已登记 {{ money(detailData.depositTotal) }} 元</span></div>
+      <div class="support-tip">仅登记，尚未参与赎回、对账抵扣；不减少贷款本金。</div>
+      <el-table key="financing-detail-deposits" :data="detailData.depositVoucherList || []" border size="small" style="margin-top:10px">
+        <el-table-column prop="paymentDate" label="付款日期" width="110"></el-table-column>
+        <el-table-column label="确认付款金额" width="140" align="right"><template slot-scope="scope">{{ money(scope.row.confirmedAmount) }}</template></el-table-column>
+        <el-table-column prop="payerName" label="付款主体" min-width="160"></el-table-column>
+        <el-table-column prop="payeeName" label="收款主体" min-width="160"></el-table-column>
+        <el-table-column prop="serialNo" label="流水号" min-width="170"></el-table-column>
+        <el-table-column label="合同分摊" min-width="220"><template slot-scope="scope"><div v-for="item in scope.row.allocationList" :key="item.confirmId">{{ item.confirmContractNo }}：{{ money(item.amount) }}</div></template></el-table-column>
+        <el-table-column label="保证金附件（只读）" min-width="230"><template slot-scope="scope"><div v-for="(file, index) in scope.row.files" :key="index">{{ file.fileName }} <el-button type="text" @click="depositFile(detailData.id, scope.row.id, index, true)">预览</el-button><el-button type="text" @click="depositFile(detailData.id, scope.row.id, index, false)">下载</el-button></div></template></el-table-column>
+      </el-table>
       <span slot="footer"><el-button type="primary" plain @click="previewVoucher(detailData.id)">预览来款水单</el-button><el-button @click="detailVisible=false">关闭</el-button></span>
+    </el-dialog>
+
+    <el-dialog title="补保证金（仅登记）" :visible.sync="depositVisible" width="1080px" top="5vh" :close-on-click-modal="false" :close-on-press-escape="!depositSaving" :show-close="!depositSaving" @close="closeDeposit">
+      <div v-loading="depositLoading">
+        <div class="section-head"><strong>{{ depositData.financingNo }} / {{ depositData.funderName }}</strong></div>
+        <div class="support-tip">只补未登记的合同，本次可先登记部分合同；已登记合同不允许修改、删除或追加。</div>
+        <spot-financing-deposit-editor v-if="depositVisible && !depositLoading && depositData.id" ref="supplementDeposit" v-model="depositPayments" :contracts="depositContracts" :disabled="depositSaving" @busy="depositBusy = $event"></spot-financing-deposit-editor>
+      </div>
+      <span slot="footer"><el-button :disabled="depositSaving" @click="depositVisible=false">取消</el-button><el-button type="primary" :loading="depositSaving" :disabled="depositLoading || depositBusy || !depositContracts.length" @click="saveDeposit">确认登记</el-button></span>
     </el-dialog>
   </div>
 </template>
 
 <script>
 export default {
+  components: { SpotFinancingDepositEditor: () => import('./spot-financing-deposit-editor') },
   data () {
     return {
       queryForm: { keyword: '', status: '' },
@@ -186,6 +216,13 @@ export default {
       createVisible: false,
       detailVisible: false,
       detailData: {},
+      depositVisible: false,
+      depositLoading: false,
+      depositSaving: false,
+      depositBusy: false,
+      depositData: {},
+      depositPayments: [],
+      depositRequestSeq: 0,
       submitLoading: false,
       contractOptions: [],
       contractLoading: false,
@@ -212,6 +249,7 @@ export default {
     }
   },
   computed: {
+    depositContracts () { return (this.depositData.contractList || []).filter(row => row.depositAmount == null) },
     selectedBoxes () { return this.selectedRows.reduce((sum, row) => sum + Number(row.financingBoxes || 0), 0) },
     selectedReferenceAmount () { return this.selectedRows.reduce((sum, row) => sum + this.rowReference(row), 0) },
     allocationTotal () { return this.contractAllocations.reduce((sum, row) => sum + Number(row.allocatedPrincipal || 0), 0) },
@@ -222,7 +260,7 @@ export default {
   activated () { this.getDataList(); this.loadContractOptions('', false) },
   beforeDestroy () { if (this.contractSearchTimer) clearTimeout(this.contractSearchTimer) },
   methods: {
-    emptyForm () { return { funderId: null, paymentDate: '', recognizedAmount: 0, modifiedAmount: 0, filePath: '', fileName: '', rawText: '', payerNameRecognized: '', payerNameModified: '', payeeNameRecognized: '', payeeNameModified: '', serialNoRecognized: '', serialNoModified: '', remark: '', contractList: [], itemList: [] } },
+    emptyForm () { return { funderId: null, paymentDate: '', recognizedAmount: 0, modifiedAmount: 0, filePath: '', fileName: '', rawText: '', payerNameRecognized: '', payerNameModified: '', payeeNameRecognized: '', payeeNameModified: '', serialNoRecognized: '', serialNoModified: '', remark: '', contractList: [], itemList: [], depositRequired: 0, depositVoucherList: [] } },
     getDataList () {
       this.dataListLoading = true
       this.$http({ url: this.$http.adornUrl('/erp/spot-financing/list'), method: 'get', params: this.$http.adornParams({ page: this.pageIndex, limit: this.pageSize, ...this.queryForm }) }).then(({ data }) => {
@@ -235,6 +273,7 @@ export default {
       this.financeForm = this.emptyForm(); this.selectedConfirmIds = []; this.contractAllocations = []; this.candidateList = []; this.selectedRows = []; this.selectedRowMap = {}; this.candidateKeyword = ''; this.createVisible = true
       if (!this.contractOptionsLoadedAt || Date.now() - this.contractOptionsLoadedAt > 30000) this.loadContractOptions('', true)
       this.searchFunders('')
+      this.depositBusy = false
     },
     searchContracts (keyword) {
       if (this.contractSearchTimer) clearTimeout(this.contractSearchTimer)
@@ -349,6 +388,7 @@ export default {
       }).finally(() => { this.recognizeLoading = false })
     },
     submitFinance () {
+      if (this.recognizeLoading || this.submitLoading || this.depositBusy) return
       this.$refs.financeForm.validate(valid => {
         if (!valid) return
         if (!this.selectedConfirmIds.length) { this.$message.warning('请至少选择一个确认函合同'); return }
@@ -356,11 +396,14 @@ export default {
         if (this.contractAllocations.some(row => !this.selectedRows.some(item => Number(item.confirmId) === Number(row.confirmId)))) { this.$message.warning('每个所选合同都必须勾选融资库存'); return }
         if (this.contractAllocations.some(row => Number(row.allocatedPrincipal || 0) <= 0)) { this.$message.warning('每个合同的分摊融资本金必须大于0'); return }
         if (Math.abs(this.allocationDiff) > 0.005) { this.$message.warning('合同分摊融资本金合计必须等于确认融资本金'); return }
+        if (!this.validateDeposit()) return
         if (this.selectedRows.some(row => Number(row.financingBoxes || 0) <= 0 || Number(row.financingBoxes) > Number(row.availableBoxes))) { this.$message.warning('请核对本次融资箱数'); return }
         const doSubmit = () => {
+          if (this.recognizeLoading || this.submitLoading || this.depositBusy) return
+          if (!this.validateDeposit()) return
           this.submitLoading = true
           const loading = this.$loading({ lock: true, text: '正在确认融资并更新货权...' })
-          const payload = { ...this.financeForm, contractList: this.contractAllocations.map(({ _manual, ...row }) => ({ ...row, allocatedPrincipal: Number(row.allocatedPrincipal) })), itemList: this.selectedRows.map(row => ({ ...row, financingBoxes: Number(row.financingBoxes) })) }
+          const payload = { ...this.financeForm, depositVoucherList: this.financeForm.depositRequired === 1 ? this.$refs.newDeposit.payload() : [], contractList: this.contractAllocations.map(({ _manual, ...row }) => ({ ...row, allocatedPrincipal: Number(row.allocatedPrincipal) })), itemList: this.selectedRows.map(row => ({ ...row, financingBoxes: Number(row.financingBoxes) })) }
           this.$http({ url: this.$http.adornUrl('/erp/spot-financing/confirm'), method: 'post', data: this.$http.adornData(payload) }).then(({ data }) => {
             if (data && data.code === 0) { this.$message.success('现货融资确认成功'); this.createVisible = false; this.contractOptionsLoadedAt = 0; this.contractOptions = []; this.getDataList() } else { this.$message.error((data && data.msg) || '确认融资失败') }
           }).finally(() => { this.submitLoading = false; loading.close() })
@@ -369,6 +412,35 @@ export default {
       })
     },
     openDetail (id) { this.detailVisible = true; this.detailData = {}; this.$http({ url: this.$http.adornUrl(`/erp/spot-financing/info/${id}`), method: 'get' }).then(({ data }) => { if (data && data.code === 0) this.detailData = data.financing || {} }) },
+    validateDeposit () {
+      if (this.financeForm.depositRequired !== 1) return true
+      const error = this.$refs.newDeposit ? this.$refs.newDeposit.validate(true) : '请填写合同保证金资料'
+      if (error) this.$message.warning(error)
+      return !error
+    },
+    openDeposit (id) {
+      if (this.depositSaving) return
+      this.depositVisible = true; this.depositLoading = true; this.depositBusy = false; this.depositData = {}; this.depositPayments = []
+      const seq = ++this.depositRequestSeq
+      this.$http({ url: this.$http.adornUrl(`/erp/spot-financing/info/${id}`), method: 'get' }).then(({ data }) => {
+        if (seq !== this.depositRequestSeq || !this.depositVisible) return
+        if (!data || data.code !== 0) { this.$message.error((data && data.msg) || '读取融资资料失败'); this.depositVisible = false; return }
+        this.depositData = data.financing || {}
+        if (this.depositData.depositRequired !== 1 || !this.depositContracts.length) { this.$message.warning('本笔融资无需补保证金，请刷新列表'); this.depositVisible = false }
+      }).catch(() => { if (seq === this.depositRequestSeq) this.$message.error('读取融资资料失败') }).finally(() => { if (seq === this.depositRequestSeq) this.depositLoading = false })
+    },
+    closeDeposit () { this.depositRequestSeq++; this.depositData = {}; this.depositPayments = []; this.depositBusy = false },
+    saveDeposit () {
+      if (this.depositSaving || this.depositBusy || this.depositLoading || !this.depositData.id) return
+      const editor = this.$refs.supplementDeposit
+      const error = editor ? editor.validate(false) : '请登记保证金资料'
+      if (error) { this.$message.warning(error); return }
+      this.depositSaving = true
+      this.$http({ url: this.$http.adornUrl(`/erp/spot-financing/deposit/supplement/${this.depositData.id}`), method: 'post', data: this.$http.adornData(editor.payload(), false) }).then(({ data }) => {
+        if (data && data.code === 0) { this.$message.success('保证金已登记，本阶段尚未参与抵扣'); this.depositVisible = false; this.getDataList() } else this.$message.error((data && data.msg) || '保证金登记失败')
+      }).catch(() => { this.$message.error('保证金登记失败，请刷新核对后重试') }).finally(() => { this.depositSaving = false })
+    },
+    depositFile (id, voucherId, index, preview) { const token = this.$cookie.get('token'); window.open(this.$http.adornUrl(`/erp/spot-financing/deposit/voucher/download/${id}/${voucherId}?index=${index}&preview=${preview ? 1 : 0}&token=${encodeURIComponent(token)}`), '_blank') },
     previewVoucher (id) { const token = this.$cookie.get('token'); window.open(this.$http.adornUrl(`/erp/spot-financing/voucher/download/${id}?preview=1&token=${encodeURIComponent(token)}`), '_blank') },
     rowWeight (row) { return Number(row.estimatedUnitWeightKg || 0) * Number(row.financingBoxes || 0) },
     rowReference (row) { return this.rowWeight(row) * Number(row.purchaseUnitPrice || 0) },
