@@ -113,10 +113,10 @@
           <span>已选 {{ selectedRows.length }} 条，{{ selectedBoxes }} 箱，参考货值 {{ money(selectedReferenceAmount) }}</span>
         </div>
         <el-table ref="candidateTable" :data="candidateList" :row-key="candidateRowKey" border height="330" v-loading="candidateLoading" @selection-change="selectionChange">
-          <el-table-column type="selection" width="46" reserve-selection :selectable="rowSelectable"></el-table-column>
-          <el-table-column prop="confirmContractNo" label="确认函合同号" width="145" show-overflow-tooltip></el-table-column>
-          <el-table-column prop="productCode" label="产品编码" width="105"></el-table-column>
-          <el-table-column prop="marketCirculationName" label="市场流通名称" min-width="170" show-overflow-tooltip>
+          <el-table-column type="selection" fixed="left" width="46" reserve-selection :selectable="rowSelectable"></el-table-column>
+          <el-table-column prop="confirmContractNo" label="确认函合同号" fixed="left" width="145" show-overflow-tooltip></el-table-column>
+          <el-table-column prop="productCode" label="产品编码" fixed="left" width="105"></el-table-column>
+          <el-table-column prop="marketCirculationName" label="市场流通名称" fixed="left" min-width="170" show-overflow-tooltip>
             <template slot-scope="scope">{{ scope.row.marketCirculationName || scope.row.productName || '-' }}</template>
           </el-table-column>
           <el-table-column prop="warehouseName" label="仓库" min-width="145" show-overflow-tooltip></el-table-column>
