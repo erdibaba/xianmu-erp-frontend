@@ -19,7 +19,7 @@
         show-icon>
       </el-alert>
       <el-tabs v-model="activeTab" class="presale-order-tabs">
-        <el-tab-pane label="预售销售单" name="estimate">
+        <el-tab-pane v-if="!dataScopeReadonly" label="预售销售单" name="estimate">
           <div class="tab-pane-content">
             <div class="tab-tools">
               <el-button
@@ -191,7 +191,7 @@
           </div>
         </el-tab-pane>
 
-        <el-tab-pane v-if="onlyEstimate" label="关联客户订单确认" name="linkedConfirm">
+        <el-tab-pane v-if="onlyEstimate && !dataScopeReadonly" label="关联客户订单确认" name="linkedConfirm">
           <div class="tab-pane-content">
             <div class="linked-confirm-summary">
               <el-row :gutter="12">
@@ -780,7 +780,7 @@
                   <el-table-column label="操作" width="190" align="center" fixed="right">
                     <template slot-scope="scope">
                       <el-button
-                        v-if="scope.$index === 0 && isAuth('erp:tradeorder:save')"
+                        v-if="!dataScopeReadonly && scope.$index === 0 && isAuth('erp:tradeorder:save')"
                         type="text"
                         size="small"
                         @click="editQuarantineDate(scope.row)">修改日期</el-button>
@@ -1421,9 +1421,9 @@ export default {
   methods: {
     init (id, readonly, activeTab, activeConfirmId) {
       this.visible = true
-      this.requestedReadonly = !!readonly
+      this.requestedReadonly = !!readonly || !!this.dataScopeReadonly
       this.readonly = this.requestedReadonly
-      this.activeTab = this.onlyEstimate ? 'estimate' : (activeTab || 'estimate')
+      this.activeTab = this.dataScopeReadonly ? 'confirm' : this.onlyEstimate ? 'estimate' : (activeTab || 'estimate')
       this.dataForm = defaultForm()
       this.loadBaseOptions(() => {
         if (!id) return
@@ -1501,7 +1501,7 @@ export default {
       } else if (this.activeTab === 'packing') {
         coreLocked = !!(this.dataForm.packingInfo || {}).coreLocked
       }
-      this.readonly = this.requestedReadonly || coreLocked
+      this.readonly = this.requestedReadonly || coreLocked || !!this.dataScopeReadonly
     },
     loadBaseOptions (callback) {
       this.loadInternalEntities(() => {
@@ -2275,11 +2275,13 @@ export default {
       return String(value).replace('T', ' ').slice(0, 10)
     },
     editQuarantineDate (row) {
+      if (this.dataScopeReadonly) return
       if (!row || !row.id) return
       this.quarantineDateForm = Object.assign(defaultAttachmentInfo(), row)
       this.quarantineDateDialogVisible = true
     },
     saveQuarantineDate () {
+      if (this.dataScopeReadonly) return
       if (this.quarantineDateSaving) return
       if (!this.quarantineDateForm.confirmedQuarantineDate) {
         this.$message.error('请选择确认检疫日期')
@@ -2318,6 +2320,7 @@ export default {
       window.open(link, '_blank')
     },
     reuploadAttachment (type) {
+      if (this.dataScopeReadonly) return
       this.attachmentUploadType = type
       this.attachmentUploadVisible = true
       this.$nextTick(() => {
@@ -2334,6 +2337,7 @@ export default {
       this.fetchOrderDetail(this.dataForm.id, null, (this.dataForm.confirmInfo || {}).id)
     },
     submitHandle () {
+      if (this.dataScopeReadonly) return
       if (this.saveLoading) {
         return
       }

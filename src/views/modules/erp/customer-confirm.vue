@@ -1,7 +1,7 @@
 <template>
   <div class="mod-erp-customer-confirm">
     <el-alert
-      title="客户订单确认以品牌方确认函小合同为主线。请先选择预售单，再上传客户订单确认函；装箱单、报关单、检疫证明均按确认函合同号归档。"
+      :title="dataScopeReadonly ? '当前仅可查看含精备产品的整张确认函及其原件，不可新增、修改、上传或删除。' : '客户订单确认以品牌方确认函小合同为主线。请先选择预售单，再上传客户订单确认函；装箱单、报关单、检疫证明均按确认函合同号归档。'"
       type="info"
       :closable="false"
       show-icon>
@@ -19,12 +19,12 @@
       <el-form-item>
         <el-button type="primary" @click="searchHandle()">查询</el-button>
         <el-button
-          v-if="isAuth('erp:tradeorder:list')"
+          v-if="!dataScopeReadonly && isAuth('erp:tradeorder:list')"
           type="info"
           :loading="exportLoading"
           @click="exportHandle()">导出Excel</el-button>
         <el-button
-          v-if="isAuth('erp:tradeorder:save')"
+          v-if="!dataScopeReadonly && isAuth('erp:tradeorder:save')"
           type="success"
           @click="newConfirmHandle()">新建客户订单确认</el-button>
       </el-form-item>
@@ -80,37 +80,37 @@
           <div class="action-wrap">
             <el-button type="text" size="small" @click="viewHandle(scope.row)">详情</el-button>
             <el-button
-              v-if="isAuth('erp:tradeorder:update')"
+              v-if="!dataScopeReadonly && isAuth('erp:tradeorder:update')"
               type="text"
               size="small"
               @click="editHandle(scope.row)">修改</el-button>
             <el-button
-              v-if="isAuth('erp:tradeorder:save')"
+              v-if="!dataScopeReadonly && isAuth('erp:tradeorder:save')"
               type="text"
               size="small"
               @click="uploadConfirmHandle(scope.row)">重新上传确认函</el-button>
             <el-button
-              v-if="isAuth('erp:tradeorder:save')"
+              v-if="!dataScopeReadonly && isAuth('erp:tradeorder:save')"
               type="text"
               size="small"
               @click="uploadPackingHandle(scope.row)">{{ scope.row.packingUploaded ? '重新上传装箱单' : '上传装箱单' }}</el-button>
             <el-button
-              v-if="isAuth('erp:tradeorder:save')"
+              v-if="!dataScopeReadonly && isAuth('erp:tradeorder:save')"
               type="text"
               size="small"
               @click="uploadCustomsHandle(scope.row)">{{ scope.row.customsUploaded ? '重新上传报关单' : '上传报关单' }}</el-button>
             <el-button
-              v-if="isAuth('erp:tradeorder:save')"
+              v-if="!dataScopeReadonly && isAuth('erp:tradeorder:save')"
               type="text"
               size="small"
               @click="uploadQuarantineHandle(scope.row)">{{ scope.row.quarantineUploaded ? '重新上传检疫证明' : '上传检疫证明' }}</el-button>
             <el-button
-              v-if="isAuth('erp:tradeorder:update')"
+              v-if="!dataScopeReadonly && isAuth('erp:tradeorder:update')"
               type="text"
               size="small"
               @click="arrivalNoticeHandle(scope.row)">到港通知</el-button>
             <el-button
-              v-if="isAuth('erp:presale:confirm:delete')"
+              v-if="!dataScopeReadonly && isAuth('erp:presale:confirm:delete')"
               type="text"
               size="small"
               class="danger-action"
@@ -377,6 +377,7 @@ export default {
       })
     },
     exportHandle () {
+      if (this.dataScopeReadonly) return
       this.exportLoading = true
       this.$http({
         url: this.$http.adornUrl('/erp/presale/confirm-export'),
@@ -415,6 +416,7 @@ export default {
       this.getDataList()
     },
     newConfirmHandle () {
+      if (this.dataScopeReadonly) return
       this.createVisible = true
       this.createForm.presaleOrderId = ''
       this.remotePresaleSearch('')
@@ -648,6 +650,7 @@ export default {
       this.openUploadDialog()
     },
     uploadConfirmHandle (row) {
+      if (this.dataScopeReadonly) return
       this.packingReplaceMode = false
       this.uploadType = 'confirm'
       this.currentOrderId = row.presaleOrderId
@@ -655,6 +658,7 @@ export default {
       this.openUploadDialog()
     },
     uploadPackingHandle (row) {
+      if (this.dataScopeReadonly) return
       this.packingReplaceMode = !!row.packingUploaded
       this.uploadType = 'packing'
       this.currentOrderId = row.presaleOrderId
@@ -662,6 +666,7 @@ export default {
       this.openUploadDialog()
     },
     uploadCustomsHandle (row) {
+      if (this.dataScopeReadonly) return
       this.packingReplaceMode = !!row.customsUploaded
       this.uploadType = 'customs'
       this.currentOrderId = row.presaleOrderId
@@ -669,6 +674,7 @@ export default {
       this.openUploadDialog()
     },
     uploadQuarantineHandle (row) {
+      if (this.dataScopeReadonly) return
       this.packingReplaceMode = !!row.quarantineUploaded
       this.uploadType = 'quarantine'
       this.currentOrderId = row.presaleOrderId
@@ -708,12 +714,14 @@ export default {
       })
     },
     editHandle (row) {
+      if (this.dataScopeReadonly) return this.viewHandle(row)
       this.dialogVisible = true
       this.$nextTick(() => {
         this.$refs.dialog.init(row.presaleOrderId, false, 'confirm', row.id)
       })
     },
     deleteConfirmHandle (row) {
+      if (this.dataScopeReadonly) return
       const contractNo = row.contractNo || row.id
       this.$confirm(`删除后将同时清理该确认函的装箱单、报关单、检疫证明及归档原件。确定删除客户订单确认函[${contractNo}]吗？`, '删除确认', {
         confirmButtonText: '确定删除',
@@ -743,6 +751,7 @@ export default {
       }).catch(() => {})
     },
     arrivalNoticeHandle (row) {
+      if (this.dataScopeReadonly) return
       this.arrivalNoticeForm = {
         confirmId: row.id,
         contractNo: row.contractNo || '',
