@@ -5,6 +5,7 @@
     :visible.sync="visible"
     width="97%"
     top="4vh"
+    @opened="onDialogOpened"
     custom-class="inbound-order-dialog-modal">
     <div ref="dialogBody" class="inbound-order-dialog" v-loading="detailLoading">
       <el-alert
@@ -590,10 +591,14 @@ export default {
         }
       })
     },
+    onDialogOpened () {
+      if (this.$refs.dialogBody) this.$refs.dialogBody.scrollTop = 0
+      this.updateSkuTableHeight()
+    },
     updateSkuTableHeight () {
       this.$nextTick(() => {
         const viewportHeight = window.innerHeight || 900
-        const fallbackHeight = Math.max(320, Math.min(460, viewportHeight - 510))
+        const fallbackHeight = Math.max(180, Math.min(460, viewportHeight - 510))
         const dialogBody = this.$refs.dialogBody
         const skuTable = this.$refs.skuTable && this.$refs.skuTable.$el
         if (!dialogBody || !skuTable) {
@@ -602,9 +607,10 @@ export default {
         }
         const bodyRect = dialogBody.getBoundingClientRect()
         const tableRect = skuTable.getBoundingClientRect()
-        const availableHeight = Math.floor(bodyRect.bottom - tableRect.top - 12)
+        // Scrolling the form must not change the table's measured position within it.
+        const availableHeight = Math.floor(bodyRect.bottom - tableRect.top - dialogBody.scrollTop - 12)
         this.skuTableHeight = availableHeight > 0
-          ? Math.max(300, Math.min(460, availableHeight))
+          ? Math.max(180, Math.min(460, availableHeight))
           : fallbackHeight
         this.$nextTick(() => {
           if (this.$refs.skuTable) {
@@ -1351,7 +1357,8 @@ export default {
 .inbound-order-dialog {
   height: calc(100vh - 246px);
   max-height: calc(100vh - 246px);
-  overflow: hidden;
+  overflow-x: hidden;
+  overflow-y: auto;
   padding: 0 4px 0 0;
 }
 
