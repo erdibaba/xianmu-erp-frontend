@@ -271,7 +271,7 @@
           <el-table-column label="识别金额" width="130" align="right"><template slot-scope="scope">{{ money(scope.row.recognizedAmount) }}</template></el-table-column>
           <el-table-column label="确认金额" width="150"><template slot-scope="scope"><el-input-number v-model="scope.row.confirmedAmount" :min="0" :precision="2" :controls="false" size="small" style="width:125px"></el-input-number></template></el-table-column>
           <el-table-column label="打款日期" width="155"><template slot-scope="scope"><el-date-picker v-model="scope.row.paymentDate" type="date" value-format="yyyy-MM-dd" size="small" style="width:135px"></el-date-picker></template></el-table-column>
-          <el-table-column prop="bankSerialNo" label="流水号" min-width="150" show-overflow-tooltip></el-table-column>
+          <el-table-column label="银行流水单号（必填）" min-width="220"><template slot-scope="scope"><el-input v-model.trim="scope.row.bankSerialNo" maxlength="200" size="small" placeholder="识别不到时请手工补填"></el-input></template></el-table-column>
           <el-table-column label="操作" width="70" align="center"><template slot-scope="scope"><el-button type="text" size="small" @click="removePartialVoucher(scope.$index)">删除</el-button></template></el-table-column>
         </el-table>
 
@@ -330,7 +330,7 @@
         <el-table-column label="识别金额" width="120" align="right"><template slot-scope="scope">{{ money(scope.row.recognizedAmount) }}</template></el-table-column>
         <el-table-column label="确认金额" width="120" align="right"><template slot-scope="scope">{{ money(scope.row.confirmedAmount) }}</template></el-table-column>
         <el-table-column prop="paymentDate" label="打款日期" width="120"></el-table-column>
-        <el-table-column prop="bankSerialNo" label="流水号" min-width="170" show-overflow-tooltip></el-table-column>
+        <el-table-column prop="bankSerialNo" label="银行流水单号" min-width="190" show-overflow-tooltip></el-table-column>
         <el-table-column label="文件操作" width="140" align="center">
           <template slot-scope="scope">
             <el-button type="text" size="small" @click="previewPartialVoucher(scope.row)">预览</el-button>
@@ -1145,7 +1145,7 @@ export default {
       return Object.assign({}, this.partialRedemptionForm, {
         loanId: this.partialLoan.id,
         itemList: this.partialSelectedItems.map(item => Object.assign({}, item)),
-        voucherList: (this.partialRedemptionForm.voucherList || []).map(item => Object.assign({}, item))
+        voucherList: (this.partialRedemptionForm.voucherList || []).map(item => Object.assign({}, item, { bankSerialNo: String(item.bankSerialNo || '').trim() }))
       })
     },
     validatePartialRedemption (confirming) {
@@ -1180,6 +1180,15 @@ export default {
       const invalidVoucher = this.partialRedemptionForm.voucherList.find(item => !item.paymentDate || Number(item.confirmedAmount || 0) <= 0)
       if (invalidVoucher) {
         this.$message.error('每张凭证都必须维护确认金额和打款日期')
+        return false
+      }
+      const invalidSerialIndex = this.partialRedemptionForm.voucherList.findIndex(item => !String(item.bankSerialNo || '').trim())
+      if (invalidSerialIndex >= 0) {
+        this.$message.error(`请填写第${invalidSerialIndex + 1}张打款凭证的银行流水单号`)
+        return false
+      }
+      if (this.partialRedemptionForm.voucherList.some(item => String(item.bankSerialNo || '').trim().length > 200)) {
+        this.$message.error('银行流水单号不能超过200位')
         return false
       }
       return true
@@ -1225,7 +1234,7 @@ export default {
           paymentDate: voucher.paymentDate || this.partialRedemptionForm.settlementDate,
           payerName: voucher.payerName || '',
           payeeName: voucher.payeeName || '',
-          bankSerialNo: voucher.bankSerialNo || voucher.serialNo || '',
+          bankSerialNo: voucher.bankSerialNo || voucher.serialNo || voucher.transactionNo || '',
           filePath: voucher.filePath || '',
           fileName: voucher.fileName || request.file.name,
           rawText: voucher.rawText || ''

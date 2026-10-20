@@ -148,6 +148,7 @@
               <el-table-column prop="sortNo" label="序号" width="60" align="center"></el-table-column>
               <el-table-column prop="voucherNo" label="凭证编号" width="145"></el-table-column>
               <el-table-column label="打款日期" width="110"><template slot-scope="scope">{{ dateOnly(scope.row.paymentDate) }}</template></el-table-column>
+              <el-table-column prop="bankSerialNo" label="银行流水单号" min-width="190" show-overflow-tooltip></el-table-column>
               <el-table-column label="识别金额" width="110" align="right"><template slot-scope="scope">{{ amount(scope.row.recognizedAmount) }}</template></el-table-column>
               <el-table-column label="确认金额" width="110" align="right"><template slot-scope="scope">{{ amount(scope.row.confirmedAmount) }}</template></el-table-column>
               <el-table-column label="涉及确认函" min-width="220" show-overflow-tooltip><template slot-scope="scope">{{ voucherContracts(scope.row) }}</template></el-table-column>
@@ -173,6 +174,7 @@
           <el-col :span="8"><el-form-item label="实际打款日期" required><el-date-picker v-model="paymentVoucherForm.paymentDate" type="date" value-format="yyyy-MM-dd" style="width:100%"></el-date-picker></el-form-item></el-col>
           <el-col :span="8"><el-form-item label="付款人"><el-input v-model="paymentVoucherForm.payerName" maxlength="255"></el-input></el-form-item></el-col>
           <el-col :span="8"><el-form-item label="收款人"><el-input v-model="paymentVoucherForm.payeeName" maxlength="255"></el-input></el-form-item></el-col>
+          <el-col :span="16"><el-form-item label="银行流水单号" required><el-input v-model.trim="paymentVoucherForm.bankSerialNo" maxlength="128" placeholder="必填，识别不到时请手工补填"></el-input></el-form-item></el-col>
         </el-row>
       </el-form>
       <el-alert title="勾选本张凭证涉及的确认函。本次还本金 + 费用/抵扣 = 分摊打款金额，分摊合计必须等于凭证确认金额。费用或抵扣可输入负数。" type="info" :closable="false" style="margin-bottom:10px"></el-alert>
@@ -637,7 +639,7 @@ export default {
           this.paymentVoucherForm.paymentDate = voucher.paymentDate || this.paymentVoucherForm.paymentDate
           this.paymentVoucherForm.payerName = voucher.payerName || ''
           this.paymentVoucherForm.payeeName = voucher.payeeName || ''
-          this.paymentVoucherForm.bankSerialNo = voucher.serialNo || voucher.bankSerialNo || ''
+          this.paymentVoucherForm.bankSerialNo = voucher.serialNo || voucher.bankSerialNo || voucher.transactionNo || ''
           this.paymentVoucherForm.filePath = voucher.filePath || ''
           this.paymentVoucherForm.fileName = voucher.fileName || request.file.name
           this.paymentVoucherForm.rawText = voucher.rawText || ''
@@ -708,9 +710,13 @@ export default {
       if (!this.paymentVoucherForm.filePath) return this.$message.error('请先上传财务打款凭证')
       if (Number(this.paymentVoucherForm.confirmedAmount || 0) <= 0) return this.$message.error('确认打款金额必须大于0')
       if (!this.paymentVoucherForm.paymentDate) return this.$message.error('请选择实际打款日期')
+      const bankSerialNo = String(this.paymentVoucherForm.bankSerialNo || '').trim()
+      if (!bankSerialNo) return this.$message.error('请填写银行流水单号')
+      if (bankSerialNo.length > 128) return this.$message.error('银行流水单号不能超过128位')
       if (!this.selectedPaymentAllocations.length) return this.$message.error('请至少勾选一个确认函合同')
       if (this.hasVoucherAllocationDifference) return this.$message.error('确认函分摊合计必须等于本张凭证确认金额')
       const payload = Object.assign({}, this.paymentVoucherForm, {
+        bankSerialNo,
         settlementId: this.form.id,
         allocationList: this.selectedPaymentAllocations.map(row => ({
           loanId: row.loanId,
