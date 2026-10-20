@@ -19,6 +19,9 @@
       <el-form-item>
         <el-button type="primary" @click="getDataList()">查询</el-button>
       </el-form-item>
+      <el-form-item v-if="isAuth('erp:tradeorder:export')">
+        <el-button type="success" icon="el-icon-download" :loading="exportLoading" @click="exportProducts">导出入库产品明细</el-button>
+      </el-form-item>
     </el-form>
 
     <el-table :data="dataList" border stripe v-loading="dataListLoading" style="margin-top: 15px;">
@@ -108,6 +111,7 @@ export default {
       pageSize: 10,
       totalPage: 0,
       dataListLoading: false,
+      exportLoading: false,
       dialogVisible: false,
       uploadVisible: false,
       currentPresaleOrderId: 0,
@@ -120,6 +124,43 @@ export default {
     this.getDataList()
   },
   methods: {
+    exportProducts () {
+      if (this.exportLoading || !this.isAuth('erp:tradeorder:export')) return
+      this.exportLoading = true
+      return this.$http({
+        url: this.$http.adornUrl('/erp/inbound/export/products'),
+        method: 'get',
+        responseType: 'blob',
+        params: this.$http.adornParams({ keyword: this.queryForm.keyword })
+      }).then(({ data, headers }) => {
+        const contentType = (headers && headers['content-type']) || (data && data.type) || ''
+        if (/json|text\//i.test(contentType)) {
+          return new Promise((resolve, reject) => {
+            const reader = new FileReader()
+            reader.onload = () => {
+              let message = '导出入库产品明细失败'
+              try { message = JSON.parse(reader.result).msg || message } catch (error) {}
+              reject(new Error(message))
+            }
+            reader.onerror = () => reject(new Error('读取导出错误信息失败'))
+            reader.readAsText(data instanceof Blob ? data : new Blob([data]))
+          })
+        }
+        const blob = data instanceof Blob ? data : new Blob([data])
+        const url = URL.createObjectURL(blob)
+        const link = document.createElement('a')
+        link.href = url
+        link.download = '入库产品明细.xlsx'
+        document.body.appendChild(link)
+        link.click()
+        document.body.removeChild(link)
+        setTimeout(() => URL.revokeObjectURL(url), 1000)
+      }).catch(error => {
+        this.$message.error(error.message || '导出入库产品明细失败，请稍后重试')
+      }).finally(() => {
+        this.exportLoading = false
+      })
+    },
     getDataList () {
       this.dataListLoading = true
       this.$http({
