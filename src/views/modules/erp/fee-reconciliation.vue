@@ -77,10 +77,12 @@
                 </div>
               </div>
             </el-col>
-            <el-col :span="8"><el-form-item label="系统预计应付"><el-input :value="amount(form.expectedPaymentAmount)" disabled></el-input></el-form-item></el-col>
+            <el-col :span="8"><el-form-item label="系统预计应付"><el-input :value="boxInputsPending ? '待确认结算箱数' : amount(form.expectedPaymentAmount)" disabled></el-input></el-form-item></el-col>
             <el-col :span="24"><el-form-item label="备注"><el-input v-model="form.remark" maxlength="500" :disabled="!reconciliationEditable"></el-input></el-form-item></el-col>
           </el-row>
           </el-form>
+
+          <el-alert v-if="averageBoxBilling" :title="boxInputsPending ? '存在0箱或小数箱，请填写结算箱数（0或正整数）后重新计算；当前金额尚未完成核算，不能保存。' : '结算箱数仅用于资方计费，不改变实际出库数量；按来源均重计算，不补尾，不自动补收或抹平贷款余额。'" type="warning" :closable="false" style="margin-bottom:12px"></el-alert>
 
           <el-table class="batch-settlement-item-table" :data="displayItemList" border stripe height="420">
           <el-table-column prop="lineNo" label="序号" width="60" align="center"></el-table-column>
@@ -91,6 +93,8 @@
           <el-table-column prop="containerNo" label="柜号" width="125" show-overflow-tooltip></el-table-column>
           <el-table-column prop="factoryNo" label="厂号" width="85"></el-table-column>
           <el-table-column prop="shippedBoxes" label="出库箱数" width="85" align="right"></el-table-column>
+          <el-table-column v-if="averageBoxBilling" label="结算箱数" width="150"><template slot-scope="scope"><el-input v-if="reconciliationEditable" v-model="scope.row.settlementBoxes" placeholder="必填：0或正整数" inputmode="numeric" size="small" @change="recalculate"></el-input><span v-else>{{ scope.row.settlementBoxes == null ? '历史未记录' : scope.row.settlementBoxes }}</span></template></el-table-column>
+          <el-table-column v-if="averageBoxBilling" label="均重KG/箱" width="155" align="right"><template slot-scope="scope">{{ scope.row.packingAvgWeight == null ? '-' : String(scope.row.packingAvgWeight) }}</template></el-table-column>
           <el-table-column label="计费重量KG" width="115" align="right"><template slot-scope="scope">{{ weight(scope.row.feeWeight) }}</template></el-table-column>
           <el-table-column label="仓储费率(元/吨/天)" width="155" align="right"><template slot-scope="scope">{{ amount(scope.row.storageFeeRate) }}</template></el-table-column>
           <el-table-column prop="warehouseRateEffectiveDate" label="费率生效日" width="110"></el-table-column>
@@ -205,6 +209,7 @@
 </template>
 
 <script>
+import { averageBilling, prepareSettlementBoxes, settlementBoxesError, zeroBoxPayment } from '@/utils/settlement-boxes'
 const emptyForm = () => ({
   id: null,
   outboundBatchId: null,
@@ -274,6 +279,7 @@ export default {
       paymentVoucherForm: emptyPaymentVoucherForm(),
       paymentAllocationRows: [],
       selectedPaymentAllocations: [],
+      calculationSequence: 0,
       form: emptyForm()
     }
   },
@@ -351,7 +357,10 @@ export default {
     goodsValueTotal () {
       return (this.form.itemList || []).reduce((total, item) => total + Number(item.costAmount || 0), 0)
     },
+    averageBoxBilling () { return (this.form.itemList || []).some(averageBilling) },
+    boxInputsPending () { return !!settlementBoxesError(this.form.itemList) },
     displayItemList () {
+      if (this.averageBoxBilling) return this.form.itemList || []
       const rows = []
       const groups = Object.create(null)
       const dimensionFields = [
@@ -399,6 +408,7 @@ export default {
     },
     feeRuleRows () {
       return [
+        { name: '计费重量', formula: '本次结算箱数×来源装箱均重；0箱或小数箱须人工填写0或正整数；不补尾、不自动补收或抹平贷款余额。历史记录保留原计算结果。' },
         { name: '结算销售单价', formula: '确认函含税采购单价 + 基础加价 + 延期提货费率×延期天数 + 超期提货费率×超期天数。非万翔规则直接取确认函单价。' },
         { name: '系统还本', formula: '还本采购货值基数 × 贷款金额占确认函总金额比例；结果不能超过该贷款剩余本金。' },
         { name: '利息/资金成本', formula: '确认还本 × 本次年利率 ÷ 年基准天数 × 计息天数，仅作费用说明，不重复计入预计应付。' },
@@ -421,6 +431,7 @@ export default {
           productName: item.displayProductName || item.productName,
           warehouseName: item.warehouseName
         }
+        rows.push(Object.assign({}, base, { feeName: '计费重量', amount: item.feeWeight, formula: item.settlementBoxes == null ? '历史结算箱数未记录，保留原已保存计费重量，不按新口径重算。' : `结算${item.settlementBoxes}箱 ×（${item.packingTotalWeight}KG ÷ ${item.packingTotalBoxes}箱）= ${item.feeWeight}KG，不补尾。` }))
         rows.push(Object.assign({}, base, { feeName: '结算销售单价', amount: item.settlementUnitPrice, unitPrice: true, formula: this.settlementPriceFormula(item) }))
         rows.push(Object.assign({}, base, { feeName: '货值金额', amount: item.costAmount, formula: `${this.weight(item.feeWeight)}KG × ${this.unitPrice(item.settlementUnitPrice)}元/KG = ${this.amount(item.costAmount)}` }))
         rows.push(Object.assign({}, base, { feeName: '系统还本', amount: item.systemPrincipalAmount, formula: this.principalFormula(item) }))
@@ -482,6 +493,7 @@ export default {
       this.getDataList()
     },
     openReconciliation (row) {
+      const sequence = ++this.calculationSequence
       this.form = emptyForm()
       this.statementAmountAutoSync = true
       this.dialogVisible = true
@@ -491,8 +503,12 @@ export default {
         method: 'get',
         params: this.$http.adornParams({ settlementId: row.settlementId || '', outboundBatchId: row.outboundBatchId || '' })
       }).then(({ data }) => {
+        if (sequence !== this.calculationSequence) return
         if (data && data.code === 0) {
           this.form = Object.assign(emptyForm(), data.settlement || {})
+          if (!this.dataScopeReadonly && Number(this.form.workflowStatus || 0) <= 1) {
+            this.form.itemList = (this.form.itemList || []).map(row => prepareSettlementBoxes(row, 'shippedBoxes'))
+          }
           this.statementAmountAutoSync = Number(this.form.workflowStatus || 0) === 0 && !this.form.statementFilePath
           if (!this.form.statementAmount && Number(this.form.workflowStatus || 0) === 0) {
             this.form.statementAmount = Number(this.form.expectedPaymentAmount || 0)
@@ -505,7 +521,10 @@ export default {
       })
     },
     recalculate () {
+      const sequence = ++this.calculationSequence
       if (!this.reconciliationEditable || !this.form.outboundBatchId || !this.form.settlementDate) return
+      const boxError = settlementBoxesError(this.form.itemList)
+      if (boxError) { this.dialogLoading = false; return this.$message.warning(boxError) }
       const shouldSyncStatementAmount = this.statementAmountAutoSync && !this.form.statementFilePath
       const preserved = {
         id: this.form.id,
@@ -523,6 +542,7 @@ export default {
         method: 'post',
         data: this.$http.adornData(this.form)
       }).then(({ data }) => {
+        if (sequence !== this.calculationSequence) return
         if (data && data.code === 0) {
           this.form = Object.assign(emptyForm(), data.settlement || {}, preserved)
           if (shouldSyncStatementAmount) {
@@ -531,7 +551,7 @@ export default {
         } else {
           this.$message.error((data && data.msg) || '重新计算费用失败')
         }
-      }).finally(() => { this.dialogLoading = false })
+      }).finally(() => { if (sequence === this.calculationSequence) this.dialogLoading = false })
     },
     uploadStatement (request) {
       if (!this.reconciliationActionEnabled) {
@@ -571,9 +591,11 @@ export default {
       this.statementAmountAutoSync = false
     },
     saveReconciliation () {
+      const boxError = settlementBoxesError(this.form.itemList)
+      if (boxError) return this.$message.error(boxError)
       if (!this.reconciliationActionEnabled) return this.$message.warning('请先完成出库批次的结算确认')
       if (!this.form.statementFilePath) return this.$message.error('请先上传资方计算单据')
-      if (Number(this.form.statementAmount || 0) <= 0) return this.$message.error('资方核算金额必须大于0')
+      if (Number(this.form.statementAmount || 0) < 0 || (Number(this.form.statementAmount || 0) === 0 && !zeroBoxPayment(this.form.itemList, this.form.expectedPaymentAmount, this.form.otherFeeAmount))) return this.$message.error('资方核算金额必须大于0；结算0箱且无费用时可填0')
       this.runWithLoading('正在保存费用对账资料...', '/erp/funder-finance/fee-reconciliation/save', this.form).then(data => {
         if (data && data.code === 0) {
           this.form = Object.assign(emptyForm(), data.settlement || {})
@@ -588,9 +610,10 @@ export default {
         return this.runWithLoading('正在确认费用核对...', `/erp/funder-finance/fee-reconciliation/confirm/${this.form.id}`, {})
       }).then(data => {
         if (data && data.code === 0) {
-          this.form.workflowStatus = 2
+          const noPayment = Number(this.form.statementAmount || 0) === 0 && zeroBoxPayment(this.form.itemList, this.form.expectedPaymentAmount, this.form.otherFeeAmount)
+          this.form.workflowStatus = noPayment ? 3 : 2
           this.form.confirmedPaymentAmount = Number(this.form.statementAmount || this.form.expectedPaymentAmount || 0)
-          this.$message.success('核对已确认，请财务上传打款凭证')
+          this.$message.success(noPayment ? '已按0箱无费用完成对账，贷款余额不变，无需打款' : '核对已确认，请财务上传打款凭证')
           this.getDataList()
         }
       }).catch(() => {})

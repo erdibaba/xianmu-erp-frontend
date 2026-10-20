@@ -223,6 +223,7 @@
         </el-form>
 
         <div class="partial-section-title">选择赎回库存</div>
+        <el-alert v-if="partialAverageBoxBilling" title="结算箱数仅用于资方计费：0箱或小数箱必须人工填写0或正整数；整数箱也可改为0。按装箱均重计费，不补尾；修改后请重新计算费用。" type="warning" :closable="false" style="margin-bottom:12px"></el-alert>
         <el-table ref="partialCandidateTable" :data="partialCandidateList" border stripe height="300" @selection-change="partialSelectionChange">
           <el-table-column type="selection" width="48" fixed="left"></el-table-column>
           <el-table-column label="库存状态" width="115"><template slot-scope="scope"><el-tag :type="scope.row.stockSourceType === 'OCCUPIED' ? 'warning' : 'success'" size="small">{{ scope.row.stockSourceType === 'OCCUPIED' ? '已占用未出库' : '可售库存' }}</el-tag></template></el-table-column>
@@ -236,7 +237,8 @@
           <el-table-column prop="expiryDate" label="过期日期" width="115"></el-table-column>
           <el-table-column label="可赎回箱数" width="115" align="right"><template slot-scope="scope">{{ boxText(scope.row.redeemableBoxes) }}</template></el-table-column>
           <el-table-column label="可赎回重量KG" width="130" align="right"><template slot-scope="scope">{{ number6(scope.row.redeemableWeightKg) }}</template></el-table-column>
-          <el-table-column label="本次赎回箱数" width="140"><template slot-scope="scope"><el-input-number v-model="scope.row.redeemBoxes" :min="0" :max="Number(scope.row.redeemableBoxes || 0)" :precision="3" :step="0.001" :controls="false" size="small" style="width:115px"></el-input-number></template></el-table-column>
+          <el-table-column label="本次赎回箱数" width="140"><template slot-scope="scope"><el-input-number v-model="scope.row.redeemBoxes" :min="0" :max="Number(scope.row.redeemableBoxes || 0)" :precision="3" :step="0.001" :controls="false" size="small" style="width:115px" @change="partialBoxesChanged(scope.row)"></el-input-number></template></el-table-column>
+          <el-table-column v-if="partialAverageBoxBilling" label="结算箱数" width="150"><template slot-scope="scope"><el-input v-model="scope.row.settlementBoxes" placeholder="必填：0或正整数" inputmode="numeric" size="small"></el-input></template></el-table-column>
           <el-table-column label="本次赎回重量KG" width="155"><template slot-scope="scope"><el-input-number v-model="scope.row.redeemWeightKg" :min="0" :max="Number(scope.row.redeemableWeightKg || 0)" :precision="6" :controls="false" size="small" style="width:130px"></el-input-number></template></el-table-column>
         </el-table>
         <div class="partial-action-row"><span>已选择 {{ partialSelectedItems.length }} 条</span><el-button type="primary" plain @click="calculatePartialRedemption">计算赎回费用</el-button></div>
@@ -525,7 +527,8 @@
           <el-table-column prop="containerNo" label="柜号" width="130" show-overflow-tooltip></el-table-column>
           <el-table-column prop="factoryNo" label="厂号" width="90"></el-table-column>
           <el-table-column label="出库箱数" width="90" align="right"><template slot-scope="scope">{{ scope.row.shippedBoxes || 0 }}</template></el-table-column>
-          <el-table-column label="计费重量KG" width="120" align="right"><template slot-scope="scope">{{ number3(scope.row.feeWeight || scope.row.shippedWeight) }}</template></el-table-column>
+          <el-table-column v-if="batchAverageBoxBilling" label="结算箱数" width="150"><template slot-scope="scope"><el-input v-model="scope.row.settlementBoxes" placeholder="必填：0或正整数" inputmode="numeric" size="small" @change="calculateBatchSettlement"></el-input></template></el-table-column>
+          <el-table-column label="计费重量KG" width="120" align="right"><template slot-scope="scope">{{ number3(scope.row.feeWeight == null ? scope.row.shippedWeight : scope.row.feeWeight) }}</template></el-table-column>
           <el-table-column label="确认函单价" width="110" align="right"><template slot-scope="scope">{{ number6(scope.row.unitPriceInclTax) }}</template></el-table-column>
           <el-table-column label="结算销售单价" width="150" align="right">
             <template slot-scope="scope">
@@ -599,6 +602,7 @@
 </template>
 
 <script>
+import { averageBilling, prepareSettlementBoxes, settlementBoxesError, zeroBoxPayment } from '@/utils/settlement-boxes'
 const emptyRepayment = loanId => ({
   loanId,
   repaymentPrincipal: 0,
@@ -756,6 +760,8 @@ export default {
     }
   },
   computed: {
+    batchAverageBoxBilling () { return (this.batchSettlementForm.itemList || []).some(averageBilling) },
+    partialAverageBoxBilling () { return (this.partialCandidateList || []).some(averageBilling) },
     partialIncludeCodeScanFee: {
       get () { return Number(this.partialRedemptionForm.includeCodeScanFee || 0) === 1 },
       set (value) { this.partialRedemptionForm.includeCodeScanFee = value ? 1 : 0 }
@@ -873,7 +879,7 @@ export default {
       return ton > 0 ? Number(amount || 0) / ton : 0
     },
     feeWeight (item) {
-      return Number((item && (item.feeWeight || item.shippedWeight)) || 0)
+      return Number((item && (item.feeWeight == null ? item.shippedWeight : item.feeWeight)) || 0)
     },
     interestRuleFormula () {
       const map = {
@@ -1103,10 +1109,10 @@ export default {
         const historyData = results[1] && results[1].data
         if (!candidateData || candidateData.code !== 0) throw new Error((candidateData && candidateData.msg) || '获取可赎回库存失败')
         if (!historyData || historyData.code !== 0) throw new Error((historyData && historyData.msg) || '获取赎回记录失败')
-        this.partialCandidateList = (candidateData.list || []).map(item => Object.assign({}, item, {
+        this.partialCandidateList = (candidateData.list || []).map(item => prepareSettlementBoxes(Object.assign({}, item, {
           redeemBoxes: Number(item.redeemableBoxes || 0),
           redeemWeightKg: Number(item.redeemableWeightKg || 0)
-        }))
+        }), 'redeemBoxes'))
         this.partialHistoryList = historyData.list || []
         if (results[2] && results[2].data) this.partialWarehouseOptions = results[2].data.list || []
         if (results[3] && results[3].data) this.partialOwnershipOptions = results[3].data.list || []
@@ -1125,6 +1131,11 @@ export default {
     partialWarehouseChange (id) {
       const item = this.partialWarehouseOptions.find(row => Number(row.id) === Number(id))
       this.partialRedemptionForm.targetWarehouseName = item ? item.warehouseName : ''
+    },
+    partialBoxesChanged (item) {
+      if (!averageBilling(item)) return
+      const value = Number(item.redeemBoxes)
+      item.settlementBoxes = value > 0 && Number.isInteger(value) ? String(value) : ''
     },
     partialOwnershipChange (id) {
       const item = this.partialOwnershipOptions.find(row => Number(row.id) === Number(id))
@@ -1146,6 +1157,8 @@ export default {
         this.$message.error('请至少选择一条赎回库存')
         return false
       }
+      const boxError = settlementBoxesError(this.partialSelectedItems)
+      if (boxError) { this.$message.error(boxError); return false }
       const invalidItem = this.partialSelectedItems.find(item => Number(item.redeemBoxes || 0) <= 0 && Number(item.redeemWeightKg || 0) <= 0)
       if (invalidItem) {
         this.$message.error('本次赎回箱数和重量不能同时为0')
@@ -1156,11 +1169,11 @@ export default {
         this.$message.error('请选择赎回后仓库和货权主体')
         return false
       }
-      if (this.partialRedemptionForm.ruleType !== 'WANXIANG' && Number(this.partialRedemptionForm.principalAmount || 0) <= 0) {
+      if (this.partialRedemptionForm.ruleType !== 'WANXIANG' && this.partialRedemptionForm.ruleType !== 'YUEXIU' && Number(this.partialRedemptionForm.principalAmount || 0) <= 0) {
         this.$message.error('请输入本次还本金额')
         return false
       }
-      if (!(this.partialRedemptionForm.voucherList || []).length) {
+      if (!(this.partialRedemptionForm.voucherList || []).length && !zeroBoxPayment(this.partialSelectedItems, this.partialRedemptionForm.expectedPaymentAmount, this.partialRedemptionForm.otherFeeAmount)) {
         this.$message.error('请至少上传一张打款凭证')
         return false
       }
@@ -1345,6 +1358,7 @@ export default {
             if (saved) {
               candidate.redeemBoxes = Number(saved.redeemBoxes || 0)
               candidate.redeemWeightKg = Number(saved.redeemWeightKg || 0)
+              candidate.settlementBoxes = saved.settlementBoxes == null ? '' : String(saved.settlementBoxes)
             }
             this.$refs.partialCandidateTable.toggleRowSelection(candidate, selectedKeys.has(this.partialCandidateKey(candidate)))
           })
@@ -1407,11 +1421,13 @@ export default {
       })
     },
     calculateBatchSettlement () {
+      const calcToken = ++this.batchSettlementCalcToken
+      const boxError = settlementBoxesError(this.batchSettlementForm.itemList)
+      if (boxError) { this.batchSettlementLoading = false; return this.$message.warning(boxError) }
       if (this.settlementMode === 'BATCH' && !this.batchSettlementForm.outboundBatchId) return
       if (this.settlementMode === 'SALE_ORDER' && !this.batchSettlementForm.saleOrderId) return
       if (!this.batchSettlementForm.settlementDate) return
       const requestIncludeCodeScanFee = Number(this.batchSettlementForm.includeCodeScanFee || 0)
-      const calcToken = ++this.batchSettlementCalcToken
       const keepFile = {
         recognizedPaymentAmount: this.batchSettlementForm.recognizedPaymentAmount,
         confirmedPaymentAmount: this.batchSettlementForm.confirmedPaymentAmount,
@@ -1480,6 +1496,9 @@ export default {
       })
     },
     confirmBatchSettlement () {
+      const boxError = settlementBoxesError(this.batchSettlementForm.itemList)
+      if (boxError) return this.$message.error(boxError)
+      const noPayment = this.settlementMode === 'BATCH' && zeroBoxPayment(this.batchSettlementForm.itemList, this.batchSettlementForm.expectedPaymentAmount, this.batchSettlementForm.otherFeeAmount)
       if (this.settlementMode === 'BATCH' && !this.batchSettlementForm.outboundBatchId) {
         this.$message.error('请选择出库批次')
         return
@@ -1488,7 +1507,7 @@ export default {
         this.$message.error('请选择销售合同')
         return
       }
-      if (!this.batchSettlementForm.filePath) {
+      if (!this.batchSettlementForm.filePath && !noPayment) {
         this.$message.error('请先上传资方还款凭证')
         return
       }
@@ -1496,7 +1515,7 @@ export default {
         this.$message.error('录入手续费时必须填写手续费原因')
         return
       }
-      if (Number(this.batchSettlementForm.confirmedPaymentAmount || 0) <= 0) {
+      if (Number(this.batchSettlementForm.confirmedPaymentAmount || 0) < 0 || (Number(this.batchSettlementForm.confirmedPaymentAmount || 0) === 0 && !noPayment)) {
         this.$message.error('确认应付金额必须大于0')
         return
       }
