@@ -85,8 +85,8 @@
           <el-table-column prop="latestInboundDate" label="最近入库" width="115" align="center" header-align="center">
             <template slot-scope="scope">{{ formatDate(scope.row.latestInboundDate || scope.row.inboundDate) }}</template>
           </el-table-column>
-          <el-table-column prop="packingBoxes" label="装箱单箱数" width="110" align="right" header-align="center"></el-table-column>
-          <el-table-column prop="inboundBoxes" label="入库箱数" width="100" align="right" header-align="center"></el-table-column>
+          <el-table-column label="装箱单箱数" width="110" align="right" header-align="center"><template slot-scope="scope">{{ reportBoxes(scope.row, 'packingBoxes') }}</template></el-table-column>
+          <el-table-column label="入库箱数" width="100" align="right" header-align="center"><template slot-scope="scope">{{ reportBoxes(scope.row, 'inboundBoxes') }}</template></el-table-column>
           <el-table-column prop="allocatedBoxes" label="已占用箱数" width="110" align="right" header-align="center"></el-table-column>
           <el-table-column prop="outboundBoxes" label="已出库箱数" width="110" align="right" header-align="center"></el-table-column>
           <el-table-column prop="pendingOutboundBoxes" label="占用未出库箱数" width="130" align="right" header-align="center"></el-table-column>
@@ -224,8 +224,8 @@
               <span v-else>-</span>
             </template>
           </el-table-column>
-          <el-table-column prop="packingBoxes" label="装箱单箱数" width="110" align="right" header-align="center"></el-table-column>
-          <el-table-column prop="inboundBoxes" label="入库箱数" width="100" align="right" header-align="center"></el-table-column>
+          <el-table-column label="装箱单箱数" width="110" align="right" header-align="center"><template slot-scope="scope">{{ reportBoxes(scope.row, 'packingBoxes') }}</template></el-table-column>
+          <el-table-column label="入库箱数" width="100" align="right" header-align="center"><template slot-scope="scope">{{ reportBoxes(scope.row, 'inboundBoxes') }}</template></el-table-column>
           <el-table-column prop="allocatedBoxes" label="已占用箱数" width="110" align="right" header-align="center"></el-table-column>
           <el-table-column prop="outboundBoxes" label="已出库箱数" width="110" align="right" header-align="center"></el-table-column>
           <el-table-column prop="pendingOutboundBoxes" label="占用未出库箱数" width="130" align="right" header-align="center"></el-table-column>
@@ -622,8 +622,8 @@
           <template slot-scope="scope">{{ formatDate(scope.row.expiryDate) }}</template>
         </el-table-column>
         <template v-if="currentBatchType === 'spot'">
-          <el-table-column prop="packingBoxes" label="装箱单箱数" width="110" align="right" header-align="center"></el-table-column>
-          <el-table-column prop="inboundBoxes" label="入库箱数" width="100" align="right" header-align="center"></el-table-column>
+          <el-table-column label="装箱单箱数" width="110" align="right" header-align="center"><template slot-scope="scope">{{ reportBoxes(scope.row, 'packingBoxes') }}</template></el-table-column>
+          <el-table-column label="入库箱数" width="100" align="right" header-align="center"><template slot-scope="scope">{{ reportBoxes(scope.row, 'inboundBoxes') }}</template></el-table-column>
           <el-table-column prop="allocatedBoxes" label="已占用箱数" width="110" align="right" header-align="center"></el-table-column>
           <el-table-column prop="outboundBoxes" label="已出库箱数" width="110" align="right" header-align="center"></el-table-column>
           <el-table-column prop="pendingOutboundBoxes" label="占用未出库箱数" width="130" align="right" header-align="center"></el-table-column>
@@ -814,6 +814,10 @@
       this.getDataList()
     },
     methods: {
+      reportBoxes (row, field) {
+        const value = row[field === 'inboundBoxes' ? 'reportInboundBoxes' : 'reportPackingBoxes']
+        return value === null || value === undefined ? row[field] : Number(value)
+      },
       ownershipParams (query) {
         return JSON.stringify(query.ownershipNames || [])
       },

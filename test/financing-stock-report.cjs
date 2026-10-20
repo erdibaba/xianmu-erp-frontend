@@ -1,0 +1,22 @@
+const fs = require('fs')
+const path = require('path')
+const assert = require('assert')
+const compiler = require('vue-template-compiler')
+const source = fs.readFileSync(path.join(__dirname, '../src/views/modules/erp/inventory.vue'), 'utf8')
+const component = compiler.parseComponent(source)
+assert.deepStrictEqual(compiler.compile(component.template.content).errors, [])
+const script = component.script.content.replace(/^\s*import .*$/gm, '').replace('export default', 'return')
+// Load component options without starting the browser application.
+// eslint-disable-next-line no-new-func
+const page = new Function('PresaleInventory', script)({})
+const value = page.methods.reportBoxes
+assert.strictEqual(value({ inboundBoxes: 10, reportInboundBoxes: 11 }, 'inboundBoxes'), 11)
+assert.strictEqual(value({ inboundBoxes: 10, reportInboundBoxes: 0 }, 'inboundBoxes'), 0)
+assert.strictEqual(value({ inboundBoxes: 1, reportInboundBoxes: '0.5' }, 'inboundBoxes'), 0.5)
+assert.strictEqual(value({ inboundBoxes: 10 }, 'inboundBoxes'), 10)
+assert.strictEqual(value({ packingBoxes: 10, reportPackingBoxes: 11 }, 'packingBoxes'), 11)
+assert.strictEqual(value({ packingBoxes: 10, reportPackingBoxes: null }, 'packingBoxes'), 10)
+assert.strictEqual((component.template.content.match(/reportBoxes\(scope.row, 'inboundBoxes'\)/g) || []).length, 3)
+assert.strictEqual((component.template.content.match(/reportBoxes\(scope.row, 'packingBoxes'\)/g) || []).length, 3)
+console.log('PASS: spot list, container list and batch details use report box counts with zero, fractional and legacy fallbacks')
+process.exit(0)
