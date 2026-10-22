@@ -13,12 +13,12 @@
       <el-table-column label="当前箱数" width="90" align="right"><template slot-scope="s">{{ numberText(s.row.currentBoxes, 3) }}</template></el-table-column>
       <el-table-column label="最低箱数" width="90" align="right"><template slot-scope="s">{{ numberText(s.row.minimumBoxes, 3) }}</template></el-table-column>
       <el-table-column label="调整后箱数" width="145">
-        <template slot-scope="s"><el-input-number v-model="s.row.adjustedBoxes" :min="Number(s.row.minimumBoxes || 0)" :precision="3" :controls="false" style="width: 125px;"></el-input-number></template>
+        <template slot-scope="s"><el-input-number v-model="s.row.adjustedBoxes" :min="adjustmentInputMin(s.row.currentBoxes, s.row.minimumBoxes)" :precision="3" :controls="false" style="width: 125px;"></el-input-number></template>
       </el-table-column>
       <el-table-column label="当前重量KG" width="110" align="right"><template slot-scope="s">{{ numberText(s.row.currentWeightKg, 3) }}</template></el-table-column>
       <el-table-column label="最低重量KG" width="110" align="right"><template slot-scope="s">{{ numberText(s.row.minimumWeightKg, 3) }}</template></el-table-column>
       <el-table-column label="调整后重量KG" width="150">
-        <template slot-scope="s"><el-input-number v-model="s.row.adjustedWeightKg" :min="Number(s.row.minimumWeightKg || 0)" :precision="3" :controls="false" style="width: 130px;"></el-input-number></template>
+        <template slot-scope="s"><el-input-number v-model="s.row.adjustedWeightKg" :min="adjustmentInputMin(s.row.currentWeightKg, s.row.minimumWeightKg)" :precision="3" :controls="false" style="width: 130px;"></el-input-number></template>
       </el-table-column>
     </el-table>
     <span slot="footer">
@@ -34,6 +34,12 @@ export default {
     return { visible: false, saleOrderId: 0, itemList: [], loading: false, saving: false }
   },
   methods: {
+    adjustmentInputMin (currentValue, minimumValue) {
+      const current = Number(currentValue || 0)
+      const minimum = Number(minimumValue || 0)
+      // Preserve historical originals below shipped totals; the server still validates intentional edits.
+      return Math.max(0, Math.min(Number.isFinite(current) ? current : 0, Number.isFinite(minimum) ? minimum : 0))
+    },
     init (saleOrderId) {
       this.visible = true
       this.saleOrderId = saleOrderId
