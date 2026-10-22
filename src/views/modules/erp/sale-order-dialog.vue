@@ -144,12 +144,12 @@
             <el-form-item label="收款方式">
               <el-select
                 v-model="dataForm.paymentMode"
-                :disabled="readonly || paymentModeLocked"
+                :disabled="readonly || detailLoading || paymentModeLocked"
                 style="width: 100%;"
                 @change="paymentModeChangeHandle">
                 <el-option label="分批付款" :value="1"></el-option>
                 <el-option label="全款付款" :value="2"></el-option>
-                <el-option v-if="secondaryPartnerInternal" label="内部结算" :value="3"></el-option>
+                <el-option v-if="secondaryPartnerInternal || isInternalSettlementMode" label="内部结算" :value="3"></el-option>
               </el-select>
               <div v-if="paymentModeLocked && !readonly" class="form-tip">已有出库批次，收款方式不可修改</div>
             </el-form-item>
@@ -2198,7 +2198,8 @@ export default {
       return Number(this.dataForm.paymentMode || 1) === 3
     },
     secondaryPartnerInternal () {
-      return Number(this.dataForm.secondaryPartnerInternalFlag || 0) === 1
+      const partner = this.secondaryPartnerList.find(item => String(item.id) === String(this.dataForm.secondaryPartnerId))
+      return !!partner && Number(partner.internalEntityFlag || 0) === 1
     },
     paymentModeLabel () {
       if (this.isInternalSettlementMode) return '内部结算'
@@ -2685,6 +2686,7 @@ export default {
       this.spotPricingDetailRows = []
       this.spotSummaryDialogVisible = false
       this.dataForm = this.defaultForm()
+      this.secondaryPartnerList = []
       this.detailLoading = true
       Promise.all([this.loadBaseOptions(), this.fetchDetail(id)]).finally(() => {
         this.detailLoading = false
