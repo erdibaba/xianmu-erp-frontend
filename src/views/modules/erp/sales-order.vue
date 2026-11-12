@@ -205,6 +205,7 @@
               @click="remainingAdjustHandle(scope.row.id)">
               调整剩余
             </el-button>
+            <el-button v-if="isAuth('erp:tradeorder:update') && scope.row.saleType === 'FUTURES'" type="text" size="small" @click="$refs.futuresToSpotDialog.init(scope.row.id)">期转现</el-button>
             <el-button
               v-if="isAuth('erp:tradeorder:risk:review') && scope.row.riskStatus === 'PENDING'"
               type="text"
@@ -265,6 +266,7 @@
       @refreshDataList="handleDialogRefresh">
     </sale-order-dialog>
     <sale-futures-allocation-dialog ref="futuresAllocationDialog" @refreshDataList="getDataList"></sale-futures-allocation-dialog>
+    <sale-futures-to-spot-dialog ref="futuresToSpotDialog" @converted="futuresToSpotCompleted"></sale-futures-to-spot-dialog>
     <sale-order-adjust-dialog ref="remainingAdjustDialog" @refreshDataList="getDataList"></sale-order-adjust-dialog>
 
     <el-dialog
@@ -329,12 +331,14 @@
 <script>
 import SaleOrderDialog from './sale-order-dialog'
 import SaleFuturesAllocationDialog from './sale-futures-allocation-dialog'
+import SaleFuturesToSpotDialog from './sale-futures-to-spot-dialog'
 import SaleOrderAdjustDialog from './sale-order-adjust-dialog'
 
 export default {
   components: {
     SaleOrderDialog,
     SaleFuturesAllocationDialog,
+    SaleFuturesToSpotDialog,
     SaleOrderAdjustDialog
   },
   data () {
@@ -388,6 +392,10 @@ export default {
     this.getDataList()
   },
   methods: {
+    futuresToSpotCompleted (id) {
+      this.getDataList()
+      this.editHandle(id)
+    },
     searchHandle () {
       this.pageIndex = 1
       this.getDataList()
