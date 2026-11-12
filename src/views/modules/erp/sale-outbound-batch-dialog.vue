@@ -101,23 +101,6 @@
             <el-checkbox v-model="scope.row._selected" :disabled="scope.row.remainingBoxes <= 0 && scope.row.remainingWeight <= 0"></el-checkbox>
           </template>
         </el-table-column>
-        <el-table-column type="index" label="序号" width="55" align="center"></el-table-column>
-        <el-table-column prop="productCode" label="产品编码" width="105"></el-table-column>
-        <el-table-column prop="marketCirculationName" label="市场流通名称" min-width="155" show-overflow-tooltip>
-          <template slot-scope="scope">{{ scope.row.marketCirculationName || scope.row.productName || '-' }}</template>
-        </el-table-column>
-        <el-table-column prop="confirmContractNo" label="确认函合同号" width="145" show-overflow-tooltip></el-table-column>
-        <el-table-column prop="sourceContainerNo" label="柜号" width="135" show-overflow-tooltip></el-table-column>
-        <el-table-column prop="contractFactoryNo" label="厂号" width="90" show-overflow-tooltip></el-table-column>
-        <el-table-column prop="warehouseName" label="仓库" width="135" show-overflow-tooltip></el-table-column>
-        <el-table-column label="生产日期" width="110"><template slot-scope="scope">{{ dateOnly(scope.row.productionDate) }}</template></el-table-column>
-        <el-table-column label="过期日期" width="110"><template slot-scope="scope">{{ dateOnly(scope.row.expiryDate) }}</template></el-table-column>
-        <el-table-column prop="ownershipName" label="货权" width="145" show-overflow-tooltip></el-table-column>
-        <el-table-column prop="boxes" label="销售单箱数" width="100" align="right"></el-table-column>
-        <el-table-column prop="remainingBoxes" label="剩余可出" width="90" align="right"></el-table-column>
-        <el-table-column label="剩余重量(KG)" width="120" align="right">
-          <template slot-scope="scope">{{ Number(scope.row.remainingWeight || 0).toFixed(3) }}</template>
-        </el-table-column>
         <el-table-column label="计划箱数" width="125">
           <template slot-scope="scope">
             <el-input-number
@@ -147,6 +130,23 @@
               @change="plannedWeightChange(scope.row)">
             </el-input-number>
           </template>
+        </el-table-column>
+        <el-table-column type="index" label="序号" width="55" align="center"></el-table-column>
+        <el-table-column prop="productCode" label="产品编码" width="105"></el-table-column>
+        <el-table-column prop="marketCirculationName" label="市场流通名称" min-width="155" show-overflow-tooltip>
+          <template slot-scope="scope">{{ scope.row.marketCirculationName || scope.row.productName || '-' }}</template>
+        </el-table-column>
+        <el-table-column prop="confirmContractNo" label="确认函合同号" width="145" show-overflow-tooltip></el-table-column>
+        <el-table-column prop="sourceContainerNo" label="柜号" width="135" show-overflow-tooltip></el-table-column>
+        <el-table-column prop="contractFactoryNo" label="厂号" width="90" show-overflow-tooltip></el-table-column>
+        <el-table-column prop="warehouseName" label="仓库" width="135" show-overflow-tooltip></el-table-column>
+        <el-table-column label="生产日期" width="110"><template slot-scope="scope">{{ dateOnly(scope.row.productionDate) }}</template></el-table-column>
+        <el-table-column label="过期日期" width="110"><template slot-scope="scope">{{ dateOnly(scope.row.expiryDate) }}</template></el-table-column>
+        <el-table-column prop="ownershipName" label="货权" width="145" show-overflow-tooltip></el-table-column>
+        <el-table-column prop="boxes" label="销售单箱数" width="100" align="right"></el-table-column>
+        <el-table-column prop="remainingBoxes" label="剩余可出" width="90" align="right"></el-table-column>
+        <el-table-column label="剩余重量(KG)" width="120" align="right">
+          <template slot-scope="scope">{{ Number(scope.row.remainingWeight || 0).toFixed(3) }}</template>
         </el-table-column>
       </el-table>
     </div>
