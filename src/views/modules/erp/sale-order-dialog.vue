@@ -4030,18 +4030,20 @@ export default {
         return
       }
       rows.forEach(row => {
-        const unitWeight = Number(row.estimatedUnitWeightKg || 0) ||
-          (Number(row.availableBoxes || 0) > 0 ? Number(row.availableWeightKg || 0) / Number(row.availableBoxes) : 0)
-        if (remainingWeight <= 0 || unitWeight <= 0) {
+        const availableBoxes = Number(row.availableBoxes || 0)
+        const availableWeight = Number(row.availableWeightKg || 0)
+        row._weightEdited = false
+        if (remainingWeight <= 0 || availableWeight <= 0) {
           row.boxes = 0
+          row.contractQuantityKg = 0
           return
         }
-        const availableBoxes = Number(row.availableBoxes || 0)
-        const boxes = Math.min(availableBoxes, remainingWeight / unitWeight)
-        row.boxes = Number(Math.max(0, boxes).toFixed(3))
-        row.contractQuantityKg = Number((row.boxes * unitWeight).toFixed(3))
-        row._weightEdited = false
-        remainingWeight = Math.max(0, remainingWeight - row.contractQuantityKg)
+        // Keep the selected weight; rounded box counts must not recalculate it.
+        const weight = Math.min(availableWeight, remainingWeight)
+        row.boxes = availableBoxes <= 0 ? 0 : weight >= availableWeight
+          ? availableBoxes : Number((availableBoxes * weight / availableWeight).toFixed(3))
+        row.contractQuantityKg = Number(weight.toFixed(3))
+        remainingWeight = Math.max(0, Number((remainingWeight - row.contractQuantityKg).toFixed(3)))
       })
       this.spotPricingForm.selectedBoxes = Number(rows.reduce((sum, row) => sum + Number(row.boxes || 0), 0).toFixed(3))
       if (remainingWeight > 0.01) {
@@ -4182,9 +4184,14 @@ export default {
     },
     spotAllocationBoxesChange (row) {
       const boxes = Math.max(0, Number(row.boxes || 0))
+      const availableBoxes = Number(row.availableBoxes || 0)
+      const availableWeight = Number(row.availableWeightKg || 0)
       const unitWeight = Number(row.estimatedUnitWeightKg || 0)
-      if (unitWeight > 0) {
-        row.contractQuantityKg = Number((unitWeight * boxes).toFixed(2))
+      if (availableBoxes > 0 && availableWeight > 0) {
+        row.contractQuantityKg = boxes >= availableBoxes
+          ? availableWeight : Number((availableWeight * boxes / availableBoxes).toFixed(3))
+      } else if (unitWeight > 0) {
+        row.contractQuantityKg = Number((unitWeight * boxes).toFixed(3))
       }
       this.rebuildSpotProductSummary()
     },
