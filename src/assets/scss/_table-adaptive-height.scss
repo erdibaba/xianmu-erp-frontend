@@ -1,0 +1,15 @@
+.el-table[data-erp-adaptive-rows] {
+  flex: 0 0 auto !important;
+  min-height: 0 !important;
+  max-height: none !important;
+
+  > .el-table__body-wrapper {
+    min-height: 0 !important;
+    max-height: none !important;
+  }
+
+  > .el-table__fixed > .el-table__fixed-body-wrapper,
+  > .el-table__fixed-right > .el-table__fixed-body-wrapper {
+    max-height: none !important;
+  }
+}

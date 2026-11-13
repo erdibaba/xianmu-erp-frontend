@@ -8,6 +8,7 @@
  *  1. 打包只会包含释放(解开注释)的组件, 减少打包文件大小
  */
 import Vue from 'vue'
+import adaptiveTable from './table-adaptive-height'
 import {
   Pagination,
   Dialog,
@@ -103,6 +104,7 @@ Vue.use(OptionGroup)
 Vue.use(Button)
 Vue.use(ButtonGroup)
 Vue.use(Table)
+Vue.component(Table.name, adaptiveTable(Table))
 Vue.use(TableColumn)
 Vue.use(DatePicker)
 Vue.use(TimeSelect)
