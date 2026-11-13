@@ -1223,6 +1223,16 @@
                 <el-button
                   v-if="outboundReceiptEditable"
                   size="mini"
+                  type="success"
+                  plain
+                  :loading="outboundPlanImporting"
+                  :disabled="outboundSaveLoading || uploadLoading || detailLoading || globalRequestLoading"
+                  @click="fillOutboundReceiptFromPlan">
+                  一键带入出库计划
+                </el-button>
+                <el-button
+                  v-if="outboundReceiptEditable"
+                  size="mini"
                   type="primary"
                   plain
                   @click="addOutboundReceiptItemRow">
@@ -1454,21 +1464,11 @@
               v-if="dataForm.outboundReceipt"
               :key="`outbound-receipt-${outboundTableVersion}-${currentOutboundBatch ? currentOutboundBatch.id : 'none'}`"
               ref="outboundReceiptTable"
-              row-key="id"
+              :row-key="outboundReceiptRowKey"
               :data="dataForm.outboundReceipt.itemList"
               border
               size="mini"
               class="attachment-table outbound-receipt-table">
-              <el-table-column label="实际箱数" width="100">
-                <template slot-scope="scope">
-                  <el-input-number v-model="scope.row.shippedQty" :disabled="!outboundReceiptEditable" :controls="false" :min="0" :precision="3" :step="0.125" size="mini" style="width: 100%;"></el-input-number>
-                </template>
-              </el-table-column>
-              <el-table-column label="实际重量(KG)" width="125">
-                <template slot-scope="scope">
-                  <el-input-number v-model="scope.row.totalWeight" :disabled="!outboundReceiptEditable" :controls="false" :precision="3" size="mini" style="width: 100%;"></el-input-number>
-                </template>
-              </el-table-column>
               <el-table-column label="系统编码" min-width="220">
                 <template slot-scope="scope">
                   <el-select
@@ -1518,6 +1518,49 @@
                   </el-select>
                 </template>
               </el-table-column>
+              <el-table-column label="应出箱数" width="95" align="right">
+                <template slot-scope="scope">{{ formatBoxes(scope.row.expectedBoxes) }}</template>
+              </el-table-column>
+              <el-table-column label="实际箱数" width="100">
+                <template slot-scope="scope">
+                  <el-input-number v-model="scope.row.shippedQty" :disabled="!outboundReceiptEditable" :controls="false" :min="0" :precision="3" :step="0.125" size="mini" style="width: 100%;"></el-input-number>
+                </template>
+              </el-table-column>
+              <el-table-column label="差异箱数" width="95" align="right">
+                <template slot-scope="scope">{{ formatBoxes(calcOutboundDiffBoxes(scope.row)) }}</template>
+              </el-table-column>
+              <el-table-column label="应出重量(KG)" width="120" align="right">
+                <template slot-scope="scope">{{ formatNumber(scope.row.expectedWeight, 3) }}</template>
+              </el-table-column>
+              <el-table-column label="实际重量(KG)" width="125">
+                <template slot-scope="scope">
+                  <el-input-number v-model="scope.row.totalWeight" :disabled="!outboundReceiptEditable" :controls="false" :precision="3" size="mini" style="width: 100%;"></el-input-number>
+                </template>
+              </el-table-column>
+              <el-table-column label="差异重量(KG)" width="120" align="right">
+                <template slot-scope="scope">{{ formatNumber(calcOutboundDiffWeight(scope.row), 3) }}</template>
+              </el-table-column>
+              <el-table-column label="柜号" width="130">
+                <template slot-scope="scope"><el-input :value="scope.row.containerNo" disabled size="mini"></el-input></template>
+              </el-table-column>
+              <el-table-column label="厂号" width="100">
+                <template slot-scope="scope"><el-input :value="scope.row.factoryNo" disabled size="mini"></el-input></template>
+              </el-table-column>
+              <el-table-column prop="recognizedProductCode" label="识别编码" width="100"></el-table-column>
+              <el-table-column label="品名" min-width="170" show-overflow-tooltip>
+                <template slot-scope="scope">{{ saleProductDisplayName(scope.row) }}</template>
+              </el-table-column>
+              <el-table-column label="单价" width="95" align="right">
+                <template slot-scope="scope">{{ formatNumber(scope.row.salePriceKg, 2) }}</template>
+              </el-table-column>
+              <el-table-column label="应退/应补" width="115" align="right">
+                <template slot-scope="scope">
+                  <span v-if="outboundAdjustmentReady" :class="calcOutboundAdjustmentAmount(scope.row) >= 0 ? 'refund' : 'supplement'">
+                    {{ formatNumber(calcOutboundAdjustmentAmount(scope.row), 2) }}
+                  </span>
+                  <span v-else class="pending-adjustment">待整单完成</span>
+                </template>
+              </el-table-column>
               <el-table-column label="规格" width="90">
                 <template slot-scope="scope">
                   <el-input v-model="scope.row.productSpec" :disabled="!outboundReceiptEditable" size="mini"></el-input>
@@ -1526,16 +1569,6 @@
               <el-table-column label="单位" width="80">
                 <template slot-scope="scope">
                   <el-input v-model="scope.row.unit" :disabled="!outboundReceiptEditable" size="mini"></el-input>
-                </template>
-              </el-table-column>
-              <el-table-column label="柜号" width="130">
-                <template slot-scope="scope">
-                  <el-input v-model="scope.row.containerNo" :disabled="!outboundReceiptEditable" size="mini"></el-input>
-                </template>
-              </el-table-column>
-              <el-table-column label="厂号" width="100">
-                <template slot-scope="scope">
-                  <el-input v-model="scope.row.factoryNo" :disabled="!outboundReceiptEditable" size="mini"></el-input>
                 </template>
               </el-table-column>
               <el-table-column label="WMS单号" width="130">
@@ -1556,52 +1589,6 @@
               <el-table-column label="客户名称" width="140">
                 <template slot-scope="scope">
                   <el-input v-model="scope.row.customerName" :disabled="!outboundReceiptEditable" size="mini"></el-input>
-                </template>
-              </el-table-column>
-              <el-table-column type="index" label="序号" width="55" align="center"></el-table-column>
-              <el-table-column prop="contractNo" label="合同号" width="150" show-overflow-tooltip></el-table-column>
-              <el-table-column prop="recognizedProductCode" label="识别编码" width="100"></el-table-column>
-              <el-table-column prop="planMatchStatus" label="计划匹配" width="100">
-                <template slot-scope="scope">
-                  <el-tag size="mini" :type="scope.row.planMatchStatus === '已匹配' ? 'success' : 'danger'">
-                    {{ scope.row.planMatchStatus || '待匹配' }}
-                  </el-tag>
-                </template>
-              </el-table-column>
-              <el-table-column label="品名" min-width="170" show-overflow-tooltip>
-                <template slot-scope="scope">{{ saleProductDisplayName(scope.row) }}</template>
-              </el-table-column>
-              <el-table-column label="应出箱数" width="95" align="right">
-                <template slot-scope="scope">
-                  {{ formatBoxes(scope.row.expectedBoxes) }}
-                </template>
-              </el-table-column>
-              <el-table-column label="差异箱数" width="95" align="right">
-                <template slot-scope="scope">
-                  {{ formatBoxes(calcOutboundDiffBoxes(scope.row)) }}
-                </template>
-              </el-table-column>
-              <el-table-column label="应出重量(KG)" width="120" align="right">
-                <template slot-scope="scope">
-                  {{ formatNumber(scope.row.expectedWeight, 3) }}
-                </template>
-              </el-table-column>
-              <el-table-column label="差异重量(KG)" width="120" align="right">
-                <template slot-scope="scope">
-                  {{ formatNumber(calcOutboundDiffWeight(scope.row), 3) }}
-                </template>
-              </el-table-column>
-              <el-table-column label="单价" width="95" align="right">
-                <template slot-scope="scope">
-                  {{ formatNumber(scope.row.salePriceKg, 2) }}
-                </template>
-              </el-table-column>
-              <el-table-column label="应退/应补" width="115" align="right">
-                <template slot-scope="scope">
-                  <span v-if="outboundAdjustmentReady" :class="calcOutboundAdjustmentAmount(scope.row) >= 0 ? 'refund' : 'supplement'">
-                    {{ formatNumber(calcOutboundAdjustmentAmount(scope.row), 2) }}
-                  </span>
-                  <span v-else class="pending-adjustment">待整单完成</span>
                 </template>
               </el-table-column>
               <el-table-column v-if="outboundReceiptEditable" label="操作" width="80" align="center">
@@ -2035,6 +2022,7 @@
 
 <script>
 import SaleOutboundBatchDialog from './sale-outbound-batch-dialog'
+import { outboundReceiptPlanError, outboundReceiptRowKey } from './outbound-receipt-plan'
 
 export default {
   components: {
@@ -2050,6 +2038,7 @@ export default {
       uploadLoading: false,
       confirmLoading: false,
       outboundSaveLoading: false,
+      outboundPlanImporting: false,
       outboundBatchLoading: false,
       outboundBatchDialogVisible: false,
       bankSlipSaving: false,
@@ -3447,6 +3436,74 @@ export default {
       row.unit = product.unit || ''
       if (!row._productOptions.find(item => String(item.id) === String(product.id))) {
         row._productOptions = [product].concat(row._productOptions)
+      }
+    },
+    outboundReceiptRowKey,
+    async fillOutboundReceiptFromPlan () {
+      if (this.outboundPlanImporting || !this.outboundReceiptEditable || this.outboundSaveLoading ||
+          this.uploadLoading || this.detailLoading || this.globalRequestLoading || this.visible === false) return false
+      const batch = this.currentOutboundBatch
+      const receipt = this.dataForm.outboundReceipt
+      if (!batch || !receipt) return false
+      const plans = batch.planItemList
+      const error = outboundReceiptPlanError(plans, batch.id)
+      if (error) {
+        this.$message.warning(error)
+        return false
+      }
+      const signature = JSON.stringify(plans)
+      this.outboundPlanImporting = true
+      try {
+        if ((receipt.itemList || []).length) {
+          await this.$confirm('将清空当前批次已有的回单明细（含识别及手工填写内容），按本批次出库计划重新生成，实际箱数、重量默认等于应出箱数、重量。附件不变，仍需核对后保存。是否继续？', '带入出库计划', {
+            type: 'warning', confirmButtonText: '确认替换', cancelButtonText: '取消'
+          })
+        }
+        // Never replace another batch or a refreshed receipt after the confirmation was opened.
+        if (this.visible === false || !this.outboundReceiptEditable || this.currentOutboundBatch !== batch ||
+            this.dataForm.outboundReceipt !== receipt || this.outboundSaveLoading || this.uploadLoading ||
+            this.detailLoading || this.globalRequestLoading || JSON.stringify(batch.planItemList) !== signature) {
+          this.$message.warning('当前批次或出库计划已变化，请核对后重新带入')
+          return false
+        }
+        const sources = (this.dataForm.allocationItemList || []).concat(this.dataForm.itemList || [])
+        const rows = plans.map((plan, index) => {
+          const source = sources.find(item => plan.saleOrderItemId != null && String(item.id) === String(plan.saleOrderItemId)) || {}
+          const row = Object.assign(this.defaultOutboundReceiptItemRow(), {
+            lineNo: index + 1,
+            productId: plan.productId,
+            productCode: plan.productCode || '',
+            productName: plan.productName || '',
+            productNameEn: plan.productNameEn || '',
+            marketCirculationName: plan.marketCirculationName || '',
+            productSpec: source.productSpec || '',
+            unit: source.unit || '',
+            containerNo: plan.containerNo || '',
+            factoryNo: plan.factoryNo || '',
+            planItemId: plan.id,
+            _productOptions: [{
+              id: plan.productId,
+              productCode: plan.productCode,
+              productName: plan.productName,
+              productNameEn: plan.productNameEn,
+              marketCirculationName: plan.marketCirculationName
+            }]
+          })
+          this.outboundReceiptPlanChange(row, plan.id)
+          row.shippedQty = row.expectedBoxes
+          row.totalWeight = row.expectedWeight
+          return row
+        })
+        this.$set(receipt, 'itemList', rows)
+        this.outboundTableVersion += 1
+        this.layoutOutboundTables()
+        this.$message.success('已按本批次计划带入，请核对实际箱数、重量后保存')
+        return true
+      } catch (e) {
+        if (e !== 'cancel' && e !== 'close') this.$message.error('带入出库计划失败，请核对当前明细后重试')
+        return false
+      } finally {
+        this.outboundPlanImporting = false
       }
     },
     addOutboundReceiptItemRow () {
