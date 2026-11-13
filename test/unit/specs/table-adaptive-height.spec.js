@@ -17,7 +17,7 @@ const short = { rootLimit: 300, bodyLimit: Infinity }
 describe('shared adaptive table height', () => {
   it('registers the shared component and styles for all application tables', () => {
     const root = path.resolve(__dirname, '../../..')
-    expect(fs.readFileSync(path.join(root, 'src/element-ui/index.js'), 'utf8')).toContain('Vue.component(Table.name, adaptiveTable(Table))')
+    expect(fs.readFileSync(path.join(root, 'src/element-ui/index.js'), 'utf8')).toContain('Vue.component(ElementTable.name, adaptiveTable(ElementTable))')
     expect(fs.readFileSync(path.join(root, 'src/assets/scss/index.scss'), 'utf8')).toContain('@import "table-adaptive-height"')
   })
   it('preserves existing ten-row and larger viewports even with few or no records', () => {

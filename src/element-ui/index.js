@@ -9,6 +9,8 @@
  */
 import Vue from 'vue'
 import adaptiveTable from './table-adaptive-height'
+import ElementTable from 'element-ui/lib/table'
+import ElementTableColumn from 'element-ui/lib/table-column'
 import {
   Pagination,
   Dialog,
@@ -34,8 +36,6 @@ import {
   OptionGroup,
   Button,
   ButtonGroup,
-  Table,
-  TableColumn,
   DatePicker,
   TimeSelect,
   TimePicker,
@@ -103,9 +103,8 @@ Vue.use(Option)
 Vue.use(OptionGroup)
 Vue.use(Button)
 Vue.use(ButtonGroup)
-Vue.use(Table)
-Vue.component(Table.name, adaptiveTable(Table))
-Vue.use(TableColumn)
+Vue.component(ElementTable.name, adaptiveTable(ElementTable))
+Vue.use(ElementTableColumn)
 Vue.use(DatePicker)
 Vue.use(TimeSelect)
 Vue.use(TimePicker)
