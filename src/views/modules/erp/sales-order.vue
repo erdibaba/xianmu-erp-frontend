@@ -1,7 +1,7 @@
 <template>
   <div class="mod-erp-sale-order">
     <el-alert
-      title="销售单分为期货单和现货单。现货单从共享库存中按确认函、产品及生产日期选择；跳过更早确认函库存时会提交货物风控审核。"
+      title="目前仅支持新建现货单，历史期货单可继续查询和处理。现货单从共享库存中按确认函、产品及生产日期选择；跳过更早确认函库存时会提交货物风控审核。"
       type="info"
       :closable="false"
       show-icon>
@@ -11,7 +11,7 @@
       <el-form-item>
         <el-input
           v-model="queryForm.keyword"
-          placeholder="销售单号 / 合同号 / 二批商 / 销售 / 仓库"
+          placeholder="销售单号 / 合同号 / 出库批次号 / 二批商 / 销售 / 仓库"
           clearable
           @keyup.enter.native="searchHandle()">
         </el-input>
@@ -34,6 +34,14 @@
             :label="item.label"
             :value="item.value">
           </el-option>
+        </el-select>
+      </el-form-item>
+      <el-form-item>
+        <el-select v-model="queryForm.riskStatus" clearable placeholder="审核状态（全部）" style="width: 170px;">
+          <el-option label="全部" value=""></el-option>
+          <el-option label="待审核" value="PENDING"></el-option>
+          <el-option label="已通过" value="APPROVED"></el-option>
+          <el-option label="已驳回" value="REJECTED"></el-option>
         </el-select>
       </el-form-item>
       <el-form-item>
@@ -81,31 +89,46 @@
       <el-form-item>
         <el-button type="primary" @click="searchHandle()">查询</el-button>
         <el-button v-if="isAuth('erp:tradeorder:save')" type="success" @click="addHandle()">新增销售单</el-button>
-        <el-button type="success" plain @click="exportSalesOrders()">导出销售数据</el-button>
+        <el-button type="success" plain :loading="exportSubmitting" @click="exportSalesOrders()">导出销售数据</el-button>
+        <el-button plain icon="el-icon-document" @click="$refs.salesExportTasks.open()">导出任务<span v-if="exportActiveCount">（{{ exportActiveCount }}）</span></el-button>
       </el-form-item>
     </el-form>
 
     <el-table :data="dataList" border stripe v-loading="dataListLoading" class="sale-order-table" style="margin-top: 15px;">
-      <el-table-column prop="orderNo" label="销售单号" min-width="150" show-overflow-tooltip></el-table-column>
+      <el-table-column prop="orderNo" label="销售单号" min-width="150" show-overflow-tooltip>
+        <template slot-scope="scope">
+          <span>{{ scope.row.orderNo }}</span>
+          <sale-storage-reminder-tag :reminder="scope.row.storageReminder"></sale-storage-reminder-tag>
+        </template>
+      </el-table-column>
       <el-table-column label="类型" width="100" align="center" show-overflow-tooltip>
         <template slot-scope="scope">{{ getSaleTypeLabel(scope.row.saleType) }}</template>
       </el-table-column>
-      <el-table-column prop="sellingEntityName" label="销售主体" min-width="190" show-overflow-tooltip></el-table-column>
-      <el-table-column prop="secondaryPartnerName" label="二批商" min-width="180" show-overflow-tooltip></el-table-column>
-      <el-table-column prop="salespersonName" label="销售" min-width="130" show-overflow-tooltip>
-        <template slot-scope="scope">{{ scope.row.salespersonName || '-' }}</template>
+      <el-table-column prop="saleTotalBoxes" label="销售总箱数" min-width="130" align="right" show-overflow-tooltip>
+        <template slot-scope="scope">{{ formatListTotal(scope.row.saleTotalBoxes, 3) }}</template>
       </el-table-column>
-      <el-table-column prop="warehouseName" label="仓库" min-width="160" show-overflow-tooltip></el-table-column>
+      <el-table-column prop="saleTotalWeightKg" label="总重量KG" min-width="145" align="right" show-overflow-tooltip>
+        <template slot-scope="scope">{{ formatListTotal(scope.row.saleTotalWeightKg, 3) }}</template>
+      </el-table-column>
+      <el-table-column prop="saleTotalAmount" label="销售总金额" min-width="155" align="right" show-overflow-tooltip>
+        <template slot-scope="scope">{{ formatListTotal(scope.row.saleTotalAmount, 2) }}</template>
+      </el-table-column>
+      <el-table-column v-if="false" prop="sellingEntityName" label="销售主体" min-width="190" show-overflow-tooltip></el-table-column>
+      <el-table-column prop="secondaryPartnerName" label="二批商" min-width="180" show-overflow-tooltip></el-table-column>
       <el-table-column label="创建时间" width="170" align="center" show-overflow-tooltip>
         <template slot-scope="scope">{{ formatDateTime(scope.row.createTime) || '-' }}</template>
       </el-table-column>
-      <el-table-column label="关联预售合同" min-width="190" show-overflow-tooltip>
+      <el-table-column v-if="false" prop="salespersonName" label="销售" min-width="130" show-overflow-tooltip>
+        <template slot-scope="scope">{{ scope.row.salespersonName || '-' }}</template>
+      </el-table-column>
+      <el-table-column prop="warehouseName" label="仓库" min-width="160" show-overflow-tooltip></el-table-column>
+      <el-table-column v-if="false" label="关联预售合同" min-width="190" show-overflow-tooltip>
         <template slot-scope="scope">{{ scope.row.sourcePresaleOrderNos || scope.row.sourcePresaleOrderNo || '-' }}</template>
       </el-table-column>
-      <el-table-column label="关联确认函合同" min-width="190" show-overflow-tooltip>
+      <el-table-column v-if="false" label="关联确认函合同" min-width="190" show-overflow-tooltip>
         <template slot-scope="scope">{{ scope.row.sourceConfirmContractNos || '-' }}</template>
       </el-table-column>
-      <el-table-column label="期货修改状态" width="125" align="center" show-overflow-tooltip>
+      <el-table-column v-if="false" label="期货修改状态" width="125" align="center" show-overflow-tooltip>
         <template slot-scope="scope">
           <el-tag v-if="scope.row.saleType === 'FUTURES'" size="small" :type="Number(scope.row.futuresLocked || 0) === 1 ? 'info' : 'success'">
             {{ Number(scope.row.futuresLocked || 0) === 1 ? '已锁定' : '可调整' }}
@@ -113,7 +136,7 @@
           <span v-else>-</span>
         </template>
       </el-table-column>
-      <el-table-column label="流程状态" min-width="180" align="center" show-overflow-tooltip>
+      <el-table-column v-if="false" label="流程状态" min-width="180" align="center" show-overflow-tooltip>
         <template slot-scope="scope">
           <el-tag size="small" :type="getStatusType(scope.row.status)">{{ getStatusLabel(scope.row.status) }}</el-tag>
         </template>
@@ -133,7 +156,7 @@
           </el-tag>
         </template>
       </el-table-column>
-      <el-table-column label="全款水单" width="120" align="center" show-overflow-tooltip>
+      <el-table-column v-if="false" label="全款水单" width="120" align="center" show-overflow-tooltip>
         <template slot-scope="scope">
           <span v-if="Number(scope.row.paymentMode || 1) !== 2">-</span>
           <el-tag v-else size="small" :type="Number(scope.row.fullPaymentUploaded || 0) === 1 ? 'success' : 'warning'">
@@ -141,7 +164,7 @@
           </el-tag>
         </template>
       </el-table-column>
-      <el-table-column label="定金记录" width="110" align="center" show-overflow-tooltip>
+      <el-table-column v-if="false" label="定金记录" width="110" align="center" show-overflow-tooltip>
         <template slot-scope="scope">
           <el-tag size="small" :type="Number(scope.row.depositUploaded || 0) === 1 ? 'success' : 'info'">
             {{ Number(scope.row.depositUploaded || 0) === 1 ? '已记录' : '未记录' }}
@@ -154,14 +177,14 @@
             v-if="scope.row.contractUrl"
             type="text"
             size="small"
-            @click="openContract(scope.row.contractUrl)">
+            @click="openContract(scope.row)">
             打开合同页面
           </el-button>
           <el-button
             v-if="scope.row.contractUrl"
             type="text"
             size="small"
-            @click="previewContractPdf(scope.row.contractUrl)">
+            @click="openContract(scope.row)">
             预览PDF
           </el-button>
           <el-button
@@ -174,7 +197,7 @@
           <span v-else>-</span>
         </template>
       </el-table-column>
-      <el-table-column label="上传通知" width="130" align="center" show-overflow-tooltip>
+      <el-table-column v-if="false" label="上传通知" width="130" align="center" show-overflow-tooltip>
         <template slot-scope="scope">
           <el-tooltip
             v-if="Number(scope.row.uploadNoticeStatus || 0) === 9 && scope.row.uploadNoticeErrorMessage"
@@ -187,7 +210,8 @@
           </el-tag>
         </template>
       </el-table-column>
-      <el-table-column fixed="right" label="操作" width="220" align="center" class-name="operation-column">
+      <el-table-column prop="secondaryPartnerSalesChannel" label="二批商销售渠道" min-width="150" show-overflow-tooltip></el-table-column>
+      <el-table-column fixed="right" label="操作" width="280" align="center" class-name="operation-column">
         <template slot-scope="scope">
           <div class="action-wrap">
             <el-button v-if="isAuth('erp:tradeorder:info')" type="text" size="small" @click="viewHandle(scope.row.id)">详情</el-button>
@@ -199,12 +223,13 @@
               {{ scope.row.saleType === 'FUTURES' && Number(scope.row.futuresLocked || 0) !== 1 ? '修改期货单' : (scope.row.riskStatus === 'REJECTED' ? '修改选货' : '编辑') }}
             </el-button>
             <el-button
-              v-if="scope.row.saleType === 'SPOT' && isAuth('erp:tradeorder:remaining-adjust')"
+              v-if="isAuth('erp:tradeorder:remaining-adjust')"
               type="text"
               size="small"
               @click="remainingAdjustHandle(scope.row.id)">
               调整剩余
             </el-button>
+            <el-button v-if="isAuth('erp:tradeorder:price-adjust')" type="text" size="small" @click="$refs.priceAdjustDialog.init(scope.row.id)">调整单价</el-button>
             <el-button v-if="isAuth('erp:tradeorder:update') && scope.row.saleType === 'FUTURES'" type="text" size="small" @click="$refs.futuresToSpotDialog.init(scope.row.id)">期转现</el-button>
             <el-button
               v-if="isAuth('erp:tradeorder:risk:review') && scope.row.riskStatus === 'PENDING'"
@@ -224,11 +249,27 @@
               风控驳回
             </el-button>
             <el-button
-              v-if="isAuth('erp:tradeorder:update') && scope.row.saleType === 'FUTURES' && scope.row.allocationStatus === 'FUTURES_PENDING'"
+              v-if="isAuth('erp:tradeorder:update') && scope.row.saleType === 'FUTURES' && ['FUTURES_PENDING', 'FUTURES_PARTIAL'].indexOf(scope.row.allocationStatus) >= 0"
               type="text"
               size="small"
-              @click="futuresAllocationHandle(scope.row.id)">
+              @click="futuresAllocationHandle(scope.row)">
               入库后分配
+            </el-button>
+            <el-button
+              v-if="isAuth('erp:tradeorder:update') && scope.row.saleType === 'FUTURES' && ['PENDING_RISK', 'CONFIRMED'].indexOf(scope.row.allocationStatus) >= 0"
+              type="text"
+              size="small"
+              @click="futuresAllocationHandle(scope.row, true)">
+              查看入库后分配
+            </el-button>
+            <el-button
+              v-if="isAuth('erp:tradeorder:info')"
+              type="text"
+              size="small"
+              :loading="documentDownloadId === scope.row.id"
+              :disabled="documentDownloadId === scope.row.id"
+              @click="downloadSaleOrderDocuments(scope.row)">
+              下载关单检疫
             </el-button>
             <el-button
               v-if="isAuth('erp:tradeorder:update')"
@@ -260,6 +301,7 @@
       layout="total, sizes, prev, pager, next, jumper">
     </el-pagination>
 
+    <sales-export-tasks ref="salesExportTasks" @active-count="exportActiveCount = $event" @submitting="exportSubmitting = $event"></sales-export-tasks>
     <sale-order-dialog
       v-if="dialogVisible"
       ref="dialog"
@@ -268,6 +310,17 @@
     <sale-futures-allocation-dialog ref="futuresAllocationDialog" @refreshDataList="getDataList"></sale-futures-allocation-dialog>
     <sale-futures-to-spot-dialog ref="futuresToSpotDialog" @converted="futuresToSpotCompleted"></sale-futures-to-spot-dialog>
     <sale-order-adjust-dialog ref="remainingAdjustDialog" @refreshDataList="getDataList"></sale-order-adjust-dialog>
+    <sale-price-adjust-dialog ref="priceAdjustDialog" @refreshDataList="getDataList"></sale-price-adjust-dialog>
+    <el-dialog :title="riskReviewApproved ? '风控审核通过' : '风控审核驳回'" :visible.sync="riskReviewVisible" width="720px" :close-on-click-modal="false" :close-on-press-escape="!reviewLoadingId" :show-close="!reviewLoadingId">
+      <p>销售单：{{ riskReviewRow.orderNo }}</p>
+      <el-alert :title="riskReviewRow.riskReason || '请核对销售单风控详情'" type="warning" :closable="false"></el-alert>
+      <el-input v-model="riskReviewOpinion" type="textarea" :rows="3" maxlength="500" placeholder="审核意见（驳回必填）" :disabled="!!reviewLoadingId" style="margin:16px 0"></el-input>
+      <el-upload action="#" :auto-upload="false" multiple :limit="20" :file-list="riskReviewFiles" :on-change="riskReviewFilesChange" :on-remove="riskReviewFilesChange" :on-exceed="riskReviewFilesExceeded" :disabled="!!reviewLoadingId">
+        <el-button size="small" type="primary" :disabled="!!reviewLoadingId">选择审核附件（支持多个）</el-button>
+        <div slot="tip" class="el-upload__tip">附件选填，最多20个，单个20MB，合计80MB；与本次审核一起提交，提交后归档不可删除。</div>
+      </el-upload>
+      <span slot="footer"><el-button :disabled="!!reviewLoadingId" @click="riskReviewVisible = false">取消</el-button><el-button type="primary" :loading="!!reviewLoadingId" @click="submitRiskReview">提交审核结果</el-button></span>
+    </el-dialog>
 
     <el-dialog
       title="期货单关联预销售单"
@@ -333,13 +386,20 @@ import SaleOrderDialog from './sale-order-dialog'
 import SaleFuturesAllocationDialog from './sale-futures-allocation-dialog'
 import SaleFuturesToSpotDialog from './sale-futures-to-spot-dialog'
 import SaleOrderAdjustDialog from './sale-order-adjust-dialog'
+import SalePriceAdjustDialog from './sale-price-adjust-dialog'
+import SalesExportTasks from './sales-export-tasks'
+import SaleStorageReminderTag from './sale-storage-reminder-tag'
+import { contractDocumentErrorMessage, saveContractDocumentsZip } from '@/utils/contract-document-download'
 
 export default {
   components: {
     SaleOrderDialog,
     SaleFuturesAllocationDialog,
     SaleFuturesToSpotDialog,
-    SaleOrderAdjustDialog
+    SaleOrderAdjustDialog,
+    SalePriceAdjustDialog,
+    SalesExportTasks,
+    SaleStorageReminderTag
   },
   data () {
     return {
@@ -347,6 +407,7 @@ export default {
         keyword: '',
         saleType: '',
         status: '',
+        riskStatus: '',
         businessEntityId: '',
         secondaryPartnerId: '',
         warehouseId: '',
@@ -369,9 +430,17 @@ export default {
       pageSize: 10,
       totalPage: 0,
       dataListLoading: false,
+      exportSubmitting: false,
+      exportActiveCount: 0,
       dialogVisible: false,
       noticeSendingId: 0,
+      documentDownloadId: 0,
       reviewLoadingId: 0,
+      riskReviewVisible: false,
+      riskReviewApproved: true,
+      riskReviewRow: {},
+      riskReviewOpinion: '',
+      riskReviewFiles: [],
       presaleLinkVisible: false,
       presaleLinkSaving: false,
       presaleLinkConfirming: false,
@@ -395,6 +464,11 @@ export default {
     futuresToSpotCompleted (id) {
       this.getDataList()
       this.editHandle(id)
+    },
+    formatListTotal (value, precision) {
+      if (value === null || value === undefined || String(value).trim() === '') return '-'
+      const number = Number(value)
+      return Number.isFinite(number) ? number.toFixed(precision) : '-'
     },
     searchHandle () {
       this.pageIndex = 1
@@ -435,6 +509,7 @@ export default {
         keyword: this.queryForm.keyword,
         saleType: this.queryForm.saleType,
         status: this.queryForm.status,
+        riskStatus: this.queryForm.riskStatus,
         businessEntityId: this.queryForm.businessEntityId,
         secondaryPartnerId: this.queryForm.secondaryPartnerId,
         warehouseId: this.queryForm.warehouseId,
@@ -470,31 +545,7 @@ export default {
       }
     },
     exportSalesOrders () {
-      const loading = this.$loading({
-        lock: true,
-        text: '正在生成销售明细和出库明细，请稍候...',
-        spinner: 'el-icon-loading',
-        background: 'rgba(0, 0, 0, 0.35)'
-      })
-      this.$http({
-        url: this.$http.adornUrl('/erp/saleorder/export'),
-        method: 'get',
-        params: this.$http.adornParams(this.buildQueryParams()),
-        responseType: 'blob'
-      }).then(({ data }) => {
-        const blob = data instanceof Blob ? data : new Blob([data])
-        const link = document.createElement('a')
-        link.href = URL.createObjectURL(blob)
-        link.download = '销售全量数据.xlsx'
-        document.body.appendChild(link)
-        link.click()
-        document.body.removeChild(link)
-        URL.revokeObjectURL(link.href)
-      }).catch(() => {
-        this.$message.error('导出销售数据失败')
-      }).finally(() => {
-        loading.close()
-      })
+      return this.$refs.salesExportTasks.submit(this.buildQueryParams())
     },
     getSaleTypeLabel (value) {
       const target = this.saleTypeOptions.find(item => item.value === value)
@@ -530,6 +581,7 @@ export default {
       if (row.riskStatus === 'APPROVED') return '风控已通过'
       const map = {
         FUTURES_PENDING: this.futuresSourceStatusLabel(row),
+        FUTURES_PARTIAL: '部分库存已分配，可继续分配',
         PENDING_RISK: '待货物风控审核',
         CONFIRMED: '库存已确认'
       }
@@ -550,16 +602,40 @@ export default {
       return row.allocationStatus === 'CONFIRMED' ? 'success' : 'info'
     },
     reviewRiskHandle (row, approved) {
-      const submit = opinion => {
+      this.riskReviewRow = row
+      this.riskReviewApproved = approved
+      this.riskReviewOpinion = approved ? '审核通过' : ''
+      this.riskReviewFiles = []
+      this.riskReviewVisible = true
+    },
+    riskReviewFilesChange (file, files) { this.riskReviewFiles = files },
+    riskReviewFilesExceeded () { this.$message.warning('每次审核最多上传20个附件') },
+    submitRiskReview () {
+      if (this.reviewLoadingId) return
+      const row = this.riskReviewRow
+      const approved = this.riskReviewApproved
+      const opinion = this.riskReviewOpinion.trim()
+      if (!approved && !opinion) { this.$message.error('驳回原因不能为空'); return }
+      if (this.riskReviewFiles.some(f => !f.raw || !f.size || f.size > 20 * 1024 * 1024) || this.riskReviewFiles.reduce((sum, f) => sum + f.size, 0) > 80 * 1024 * 1024) {
+        this.$message.error('附件不能为空，单个不能超过20MB，合计不能超过80MB'); return
+      }
+      const payload = new FormData()
+      payload.append('saleOrderId', row.id); payload.append('approved', approved); payload.append('opinion', opinion)
+      this.riskReviewFiles.forEach(f => payload.append('files', f.raw))
+      this.reviewLoadingId = row.id
+      this.$confirm(`确认${approved ? '通过' : '驳回'}此销售单风控审核，并归档${this.riskReviewFiles.length}个附件？`, '审核二次确认', { type: 'warning' }).then(() => {
         this.reviewLoadingId = row.id
         this.$http({
-          url: this.$http.adornUrl('/erp/saleorder/risk/review'),
+          url: this.$http.adornUrl('/erp/saleorder/risk/review-files'),
           method: 'post',
-          data: this.$http.adornData({ saleOrderId: row.id, approved, opinion: opinion || '' })
+          headers: { 'Content-Type': 'multipart/form-data' },
+          data: payload
         }).then(({ data }) => {
           if (data && data.code === 0) {
-            this.$message.success(approved ? '风控审核已通过' : '已驳回，库存锁定已释放')
+            this.$message.success(approved ? '风控审核已通过' : '已驳回；调价申请保留原价和原占用，具体见风控记录')
             this.getDataList()
+            this.riskReviewVisible = false
+            this.riskReviewFiles = []
           } else {
             this.$message.error((data && data.msg) || '风控审核失败')
           }
@@ -567,24 +643,32 @@ export default {
         }).catch(() => {
           this.reviewLoadingId = 0
         })
-      }
-      if (approved) {
-        this.$confirm('确认该销售单选货无误并通过货物风控审核吗？', '风控审核', { type: 'warning' })
-          .then(() => submit('审核通过'))
-          .catch(() => {})
-        return
-      }
-      this.$prompt('请填写驳回原因，业务员修改选货后可重新提交。', '风控驳回', {
-        inputType: 'textarea',
-        inputValidator: value => !!String(value || '').trim() || '驳回原因不能为空'
-      }).then(({ value }) => submit(value)).catch(() => {})
+      }).catch(() => { this.reviewLoadingId = 0 })
     },
-    openContract (url) {
-      if (!url) {
+    openContract (row) {
+      if (!row || !row.id) {
         this.$message.error('合同链接不存在')
         return
       }
-      window.open(url, '_blank')
+      window.open(this.$router.resolve({ name: 'sale-contract', params: { id: row.id } }).href, '_blank')
+    },
+    async downloadSaleOrderDocuments (row) {
+      if (!row || !row.id || this.documentDownloadId) return
+      this.documentDownloadId = row.id
+      try {
+        const response = await this.$http({
+          url: this.$http.adornUrl('/erp/saleorder/contract-documents/' + row.id + '/download'),
+          method: 'get',
+          responseType: 'blob'
+        })
+        const missing = await saveContractDocumentsZip(response, '销售单证件_' + (row.orderNo || row.id) + '.zip')
+        if (missing.length) this.$message.warning('已下载已有证件，缺少：' + missing.join('、'))
+        else this.$message.success('销售单关单、检疫证件已下载')
+      } catch (error) {
+        this.$message.error(error.response ? await contractDocumentErrorMessage(error.response) : (error.message || '销售单证件下载失败'))
+      } finally {
+        this.documentDownloadId = 0
+      }
     },
     buildContractPreviewUrl (url) {
       return String(url || '').replace('/contract/', '/contract/pdf/preview/')
@@ -825,16 +909,20 @@ export default {
     remainingAdjustHandle (id) {
       this.$refs.remainingAdjustDialog.init(id)
     },
-    futuresAllocationHandle (id) {
-      const row = (this.dataList || []).find(item => String(item.id) === String(id))
-      if (row && row.futuresSourceStatus !== 'MATCHED') {
+    futuresAllocationHandle (rowOrId, requestedReadOnly = false) {
+      const row = typeof rowOrId === 'object'
+        ? rowOrId
+        : (this.dataList || []).find(item => String(item.id) === String(rowOrId))
+      const id = row && row.id != null ? row.id : rowOrId
+      const readOnly = requestedReadOnly || (row && ['PENDING_RISK', 'CONFIRMED'].indexOf(row.allocationStatus) >= 0)
+      if (!readOnly && row && row.futuresSourceStatus !== 'MATCHED') {
         this.$message.warning(row.futuresSourceStatus === 'PARTIAL'
           ? '该期货单仅匹配了部分货源，请先补齐全部产品的货源箱数和重量'
           : '该期货单尚未匹配货源，请先关联预售单或客户订单确认函')
         return
       }
       this.$nextTick(() => {
-        this.$refs.futuresAllocationDialog.init(id)
+        this.$refs.futuresAllocationDialog.init(id, readOnly)
       })
     },
     deleteHandle (id) {
