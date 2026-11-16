@@ -63,7 +63,7 @@
       @size-change="sizeChangeHandle" @current-change="currentChangeHandle">
     </el-pagination>
 
-    <el-dialog :key="dialogInstanceKey" title="按出库批次费用对账" :visible.sync="dialogVisible" width="1280px" top="4vh" custom-class="batch-settlement-dialog" :close-on-click-modal="false">
+    <el-dialog :key="dialogInstanceKey" title="按出库批次费用对账" :visible.sync="dialogVisible" width="1280px" top="4vh" custom-class="batch-settlement-dialog" :close-on-click-modal="false" @close="closeStatementUploads">
       <div v-loading="dialogLoading" class="reconciliation-dialog-body">
         <div class="reconciliation-scroll-area">
           <el-alert :title="workflowNotice" :type="workflowNoticeType" :closable="false" style="margin-bottom:16px"></el-alert>
@@ -150,18 +150,25 @@
           </template>
           <el-table-column v-if="form.ruleType === 'YUEXIU' || form.ruleType === 'WANXIANG'" label="确认函计费原行" width="370"><template slot-scope="scope"><billing-line-select :row="scope.row" :readonly="!reconciliationEditable" @change="recalculate"></billing-line-select></template></el-table-column>
           </el-table>
+          <div class="statement-files-scroll-section">
+            <div class="section-title">资方计算单附件（{{ statementFiles.length }}份）</div>
+            <el-table :data="statementFiles" border size="mini" max-height="640" empty-text="请上传至少一份资方计算单">
+              <el-table-column prop="fileName" label="资方计算单文件名" min-width="300" show-overflow-tooltip></el-table-column>
+              <el-table-column label="操作" width="160" fixed="right"><template slot-scope="scope"><el-button type="text" @click="downloadStatement(scope.row)">下载</el-button><el-button v-if="reconciliationActionEnabled" type="text" :disabled="reconciliationBusy" @click="removeStatement(scope.$index)">移除</el-button></template></el-table-column>
+            </el-table>
+            <div v-if="statementFileDirty" class="statement-files-tip">附件有变更，请先保存对账资料，再确认核对。</div>
+          </div>
         </div>
-
         <div class="reconciliation-dock">
           <template v-if="form.workflowStatus != null && Number(form.workflowStatus) <= 1">
             <div class="section-title">资方计算单核对</div>
             <el-form :inline="true" label-width="120px">
               <el-form-item label="资方计算单" required>
-                <el-upload v-if="reconciliationActionEnabled" action="" :show-file-list="false" :http-request="uploadStatement">
-                  <el-button size="small" type="primary" :loading="statementUploading">上传资方计算单</el-button>
+                <el-upload v-if="reconciliationActionEnabled" action="" multiple :show-file-list="false" :http-request="uploadStatement" :disabled="dialogLoading || submitLoading || paymentUploading">
+                  <el-button size="small" type="primary" :loading="statementUploading" :disabled="dialogLoading || submitLoading || paymentUploading">上传资方计算单</el-button>
                 </el-upload>
                 <span v-else-if="Number(form.workflowStatus) === 0" class="action-locked-tip">完成出库批次或确认来款水单后开放</span>
-                <el-button v-if="form.statementFileName" type="text" @click="downloadStatement">{{ form.statementFileName }}</el-button>
+                <span class="statement-files-tip">可多选或追加，至少1份，最多100份；资方核算金额仍填写一个合计值。</span>
               </el-form-item>
               <el-form-item label="资方核算金额" required>
                 <el-input-number v-model="form.statementAmount" :min="0" :precision="2" :controls="false" :disabled="!reconciliationActionEnabled" @change="markStatementAmountManual"></el-input-number>
@@ -176,7 +183,7 @@
           <template v-else>
             <div class="confirmed-statement-bar">
               <strong>已确认资方计算单</strong>
-              <el-button v-if="form.statementFileName" type="text" @click="downloadStatement">{{ form.statementFileName }}</el-button>
+              <span>{{ statementFiles.length }} 份附件</span>
               <span>资方核算金额：¥{{ amount(form.statementAmount) }}</span>
               <span :class="{ 'amount-difference': hasStatementDifference }">对账差异：¥{{ amount(statementDifference) }}</span>
             </div>
@@ -270,6 +277,7 @@ import { primaryDepositPercent } from '@/utils/partial-calculation'
 import { scanFeeText, scanFeeSummary, scanFeeRowsError, setScanFeeGroup, itemHasScanFee } from '@/utils/outbound-scan-fee'
 import { ruihexiangBasis, ruihexiangPrincipalFormula, ruihexiangExpectedFormula } from '@/utils/ruihexiang-billing'
 import { chaoyueBasis, chaoyueRules, chaoyueSummary, chaoyueRows, chaoyueExpectedFormula, chaoyuePrincipalNotice, contractPrincipalTotal, contractPrincipalError, contractPrincipalSignature } from '@/utils/chaoyue-billing'
+import { statementFiles as readStatementFiles, setStatementFiles, appendStatementFile, statementFileLimit } from '@/utils/funder-statement-files'
 const settlementDay = value => value ? String(value).slice(0, 10) : ''
 const calculationSignature = value => JSON.stringify([value.outboundBatchId, settlementDay(value.settlementDate), value.confirmedPrincipalAmount, contractPrincipalSignature(value)])
 const emptyForm = () => ({
@@ -297,6 +305,7 @@ const emptyForm = () => ({
   statementAmount: 0,
   statementFilePath: '',
   statementFileName: '',
+  statementFileList: [],
   recognizedPaymentAmount: 0,
   confirmedPaymentAmount: 0,
   paymentDate: '',
@@ -311,6 +320,7 @@ const emptyForm = () => ({
   remainingPaymentAmount: 0
 })
 
+const reconciliationForm = value => Object.assign(emptyForm(), value || {}, { statementFileList: readStatementFiles(value) })
 const emptyPaymentVoucherForm = () => ({
   settlementId: null,
   recognizedAmount: 0,
@@ -341,6 +351,9 @@ export default {
       dialogVisible: false,
       dialogLoading: false,
       statementUploading: false,
+      statementUploadCount: 0,
+      statementUploadGeneration: 0,
+      statementFileDirty: false,
       paymentUploading: false,
       submitLoading: false,
       statementAmountAutoSync: true,
@@ -359,6 +372,7 @@ export default {
     }
   },
   computed: {
+    statementFiles () { return readStatementFiles(this.form) },
     chaoyuePrincipalMessage () { return this.chaoyueReconciliation ? chaoyuePrincipalNotice(this.form, this.amount) : '' },
     secondaryReconciliation () { return secondaryRule(this.form.ruleType) || (this.form.itemList || []).some(row => secondarySnapshot(row)) },
     shoufaReconciliation () { return this.form.ruleType === 'SHOUFA' || (this.form.itemList || []).some(row => (secondarySnapshot(row) || {}).rule === 'SHOUFA') },
@@ -395,7 +409,7 @@ export default {
       return this.reconciliationActionEnabled && !this.reconciliationBusy && this.calculationAvailable && !this.boxInputsPending && !this.billingInputsPending
     },
     canConfirmReconciliation () {
-      return this.canSaveReconciliation && Number(this.form.workflowStatus) === 1 && !!this.form.id && !!this.lastSavedSettlementDate && !this.settlementDateDirty
+      return this.canSaveReconciliation && Number(this.form.workflowStatus) === 1 && !!this.form.id && !!this.lastSavedSettlementDate && !this.settlementDateDirty && !this.statementFileDirty
     },
     bankSlipCompleted () {
       return this.form.bankSlipCompleted === true
@@ -652,6 +666,8 @@ export default {
     openReconciliation (row) {
       const sequence = ++this.calculationSequence
       this.dialogInstanceKey += 1
+      this.closeStatementUploads()
+      this.statementFileDirty = false
       this.form = emptyForm()
       this.lastSavedSettlementDate = ''
       this.reconciliationDirty = false
@@ -671,13 +687,13 @@ export default {
       }).then(({ data }) => {
         if (sequence !== this.calculationSequence) return
         if (data && data.code === 0) {
-          this.form = Object.assign(emptyForm(), data.settlement || {})
+          this.form = reconciliationForm(data.settlement)
           this.lastSavedSettlementDate = this.form.id ? settlementDay(this.form.settlementDate) : ''
           this.calculatedInputSignature = this.form.settlementDate && this.form.itemList.length ? calculationSignature(this.form) : ''
           if (this.reconciliationEditable) {
             this.form.itemList = (this.form.itemList || []).map(row => prepareShoufaPrice(prepareSettlementBoxes(row, 'shippedBoxes')))
           }
-          this.statementAmountAutoSync = Number(this.form.workflowStatus || 0) === 0 && !this.form.statementFilePath
+          this.statementAmountAutoSync = Number(this.form.workflowStatus || 0) === 0 && !this.statementFiles.length
           if (!this.form.id && !this.form.statementAmount && Number(this.form.workflowStatus || 0) === 0) {
             this.form.statementAmount = Number(this.form.expectedPaymentAmount || 0)
           }
@@ -696,6 +712,7 @@ export default {
       this.calculatedInputSignature = ''
     },
     recalculate () {
+      if (this.statementUploading) return this.$message.warning('请等待资方计算单上传完成后再重新计算')
       const sequence = ++this.calculationSequence
       if (!this.reconciliationEditable || this.submitLoading) { this.dialogLoading = false; return }
       this.reconciliationDirty = true
@@ -705,7 +722,7 @@ export default {
       if (boxError) { this.dialogLoading = false; return this.$message.warning(boxError) }
       const principalError = contractPrincipalError(this.form.contractPrincipalList)
       if (principalError) { this.dialogLoading = false; return this.$message.warning(principalError) }
-      const shouldSyncStatementAmount = this.statementAmountAutoSync && !this.form.statementFilePath
+      const shouldSyncStatementAmount = this.statementAmountAutoSync && !this.statementFiles.length
       const inputSignature = calculationSignature(this.form)
       const preserved = {
         id: this.form.id,
@@ -714,6 +731,7 @@ export default {
         settlementDateLocked: this.form.settlementDateLocked,
         statementFilePath: this.form.statementFilePath,
         statementFileName: this.form.statementFileName,
+        statementFileList: readStatementFiles(this.form),
         bankSlipCompleted: this.form.bankSlipCompleted,
         reconciliationActionEnabled: this.form.reconciliationActionEnabled,
         remark: this.form.remark
@@ -731,7 +749,8 @@ export default {
           const immutable = Number(settlement.workflowStatus) >= 2 || (settlement.workflowStatus === null && !!settlement.id)
           // A confirmed server snapshot must never inherit captured draft fields.
           if (immutable) {
-            this.form = Object.assign(emptyForm(), settlement)
+            this.form = reconciliationForm(settlement)
+            this.statementFileDirty = false
             this.lastSavedSettlementDate = settlementDay(this.form.settlementDate)
             this.reconciliationDirty = false
             this.calculatedInputSignature = calculationSignature(this.form)
@@ -752,38 +771,64 @@ export default {
       }).finally(() => { if (sequence === this.calculationSequence) this.dialogLoading = false })
     },
     uploadStatement (request) {
-      if (!this.reconciliationActionEnabled) {
+      if (!this.reconciliationActionEnabled || this.dialogLoading || this.submitLoading || this.paymentUploading) {
         return this.$message.warning('请先完成出库批次的结算确认')
       }
       const outboundBatchId = Number(this.form.outboundBatchId || 0)
       if (!outboundBatchId) {
         return this.$message.error('当前出库批次信息未加载完成，请关闭窗口后重新打开再上传')
       }
-      const formData = new FormData()
-      formData.append('outboundBatchId', String(outboundBatchId))
-      formData.append('file', request.file)
+      if (this.statementFiles.length + this.statementUploadCount >= statementFileLimit) return this.$message.warning('资方计算单最多支持100份附件')
+      const generation = this.statementUploadGeneration
+      const current = () => generation === this.statementUploadGeneration && this.dialogVisible && Number(this.form.outboundBatchId) === outboundBatchId
+      this.statementUploadCount += 1
       this.statementUploading = true
-      this.$http({
-        url: this.$http.adornUrl('/erp/funder-finance/fee-reconciliation/statement/upload'),
-        method: 'post',
-        params: this.$http.adornParams({ outboundBatchId }),
-        data: formData,
-        headers: { 'Content-Type': 'multipart/form-data' },
-        timeout: 1000 * 60 * 5
-      }).then(({ data }) => {
-        if (data && data.code === 0) {
-          const file = data.file || {}
-          this.form.statementFilePath = file.filePath || ''
-          this.form.statementFileName = file.fileName || request.file.name
+      const queued = (this._statementUploadQueue || Promise.resolve()).catch(() => {}).then(() => {
+        if (!current() || !this.reconciliationActionEnabled) return
+        const formData = new FormData()
+        formData.append('outboundBatchId', String(outboundBatchId))
+        formData.append('file', request.file)
+        return this.$http({
+          url: this.$http.adornUrl('/erp/funder-finance/fee-reconciliation/statement/upload'),
+          method: 'post',
+          params: this.$http.adornParams({ outboundBatchId }),
+          data: formData,
+          headers: { 'Content-Type': 'multipart/form-data' },
+          timeout: 1000 * 60 * 5
+        }).then(({ data }) => {
+          if (!current()) return
+          if (!data || data.code !== 0) throw new Error((data && data.msg) || '上传资方计算单失败')
+          const file = Object.assign({ fileName: request.file.name }, data.file || {})
+          appendStatementFile(this.form, file)
+          this.statementFileDirty = true
           this.statementAmountAutoSync = false
-          this.$message.success('资方计算单已归档')
-        } else {
-          this.$message.error((data && data.msg) || '上传资方计算单失败')
-        }
+          this.$message.success('资方计算单已上传，请保存对账资料')
+        })
       }).catch(error => {
+        if (!current()) return
         const response = error && error.response && error.response.data
-        this.$message.error((response && response.msg) || '上传资方计算单失败，请检查当前出库批次信息或后端服务')
-      }).finally(() => { this.statementUploading = false })
+        this.$message.error((response && response.msg) || error.message || '上传资方计算单失败')
+      }).finally(() => {
+        if (generation !== this.statementUploadGeneration) return
+        this.statementUploadCount = Math.max(0, this.statementUploadCount - 1)
+        this.statementUploading = this.statementUploadCount > 0
+      })
+      this._statementUploadQueue = queued
+      return queued
+    },
+    closeStatementUploads () {
+      this.statementUploadGeneration += 1
+      this.statementUploadCount = 0
+      this.statementUploading = false
+      this._statementUploadQueue = Promise.resolve()
+    },
+    removeStatement (index) {
+      if (!this.reconciliationActionEnabled || this.reconciliationBusy) return
+      const files = this.statementFiles
+      if (!Number.isInteger(index) || index < 0 || index >= files.length) return
+      files.splice(index, 1)
+      setStatementFiles(this.form, files)
+      this.statementFileDirty = true
     },
     markStatementAmountManual () {
       this.statementAmountAutoSync = false
@@ -800,14 +845,17 @@ export default {
       if (!this.reconciliationActionEnabled) return this.$message.warning('请先完成出库批次的结算确认')
       if (!this.form.settlementDate) return this.$message.error('请先选择结算日期')
       if (!this.canSaveReconciliation) return this.$message.warning('请等待加载完成，并按所选结算日期完成费用计算后再保存')
-      if (!this.form.statementFilePath) return this.$message.error('请先上传资方计算单据')
+      if (!this.statementFiles.length) return this.$message.error('请先上传资方计算单据（至少一份）')
       const lineError = billingLineError(this.form.itemList)
       if (lineError) return this.$message.error(lineError)
       if (Number(this.form.statementAmount || 0) < 0 || (Number(this.form.statementAmount || 0) === 0 && !zeroBoxPayment(this.form.itemList, this.form.expectedPaymentAmount, this.form.otherFeeAmount))) return this.$message.error('资方核算金额必须大于0；结算0箱且无费用时可填0')
       const savedDate = settlementDay(this.form.settlementDate)
+      const generation = this.statementUploadGeneration
       return this.runWithLoading('正在保存费用对账资料...', '/erp/funder-finance/fee-reconciliation/save', this.form).then(data => {
         if (data && data.code === 0) {
-          this.form = Object.assign(emptyForm(), data.settlement || {})
+          if (generation !== this.statementUploadGeneration || !this.dialogVisible) { this.getDataList(); return }
+          this.form = reconciliationForm(data.settlement)
+          this.statementFileDirty = false
           this.lastSavedSettlementDate = settlementDay(this.form.settlementDate) || savedDate
           this.reconciliationDirty = false
           this.calculatedInputSignature = calculationSignature(this.form)
@@ -818,6 +866,7 @@ export default {
     },
     confirmReconciliation () {
       if (!this.batchSettlementReady) return this.$message.warning('请先完成出库批次，或确认二批来款水单')
+      if (this.statementFileDirty) return this.$message.warning('附件有变更，请先保存对账资料')
       if (!this.canConfirmReconciliation) return this.$message.warning('请选择结算日期并完成计算、保存，等待加载完成后再确认')
       const settlementId = this.form.id
       const savedDate = this.lastSavedSettlementDate
@@ -987,7 +1036,7 @@ export default {
       }).then(({ data }) => {
         if (sequence !== this.calculationSequence || this.form.id !== settlementId || this.form.settlementDate !== selectedDate || this.settlementDateDirty) return
         if (data && data.code === 0) {
-          this.form = Object.assign(emptyForm(), data.settlement || {}, { settlementDate: selectedDate })
+          this.form = Object.assign(reconciliationForm(data.settlement), { settlementDate: selectedDate })
           this.calculatedInputSignature = settlementDay((data.settlement || {}).settlementDate) === settlementDay(selectedDate) ? calculationSignature(this.form) : ''
         }
       }).catch(() => {
@@ -1014,8 +1063,9 @@ export default {
         loading.close()
       })
     },
-    downloadStatement () {
-      if (this.form.id) this.download(`/erp/funder-finance/fee-reconciliation/statement/download/${this.form.id}`, this.form.statementFileName)
+    downloadStatement (file) {
+      if (!this.form.id || !file || !file.fileKey) return this.$message.warning('请先保存对账资料后再下载该附件')
+      return this.download(`/erp/funder-finance/fee-reconciliation/statement/download/${this.form.id}?fileKey=${encodeURIComponent(file.fileKey)}`, file.fileName)
     },
     downloadPayment () {
       if (this.form.id) this.download(`/erp/funder-finance/fee-reconciliation/payment/download/${this.form.id}`, this.form.fileName)
@@ -1170,6 +1220,8 @@ export default {
 .amount-difference, .difference-tip { color: #f04444; font-weight: 600; }
 .difference-tip { margin: -5px 0 8px 120px; font-size: 12px; }
 .settlement-date-tip { margin-top: 3px; color: #909399; font-size: 12px; line-height: 16px; }
+.statement-files-scroll-section { padding: 0 12px 12px; }
+.statement-files-tip { margin: 5px 0; color: #909399; font-size: 12px; line-height: 18px; }
 .mod-fee-reconciliation /deep/ .batch-settlement-dialog { max-width: calc(100vw - 24px); }
 .reconciliation-form-grid { display: flex; flex-wrap: wrap; }
 .reconciliation-form-grid > .el-col { min-width: 0; }
