@@ -661,7 +661,7 @@ export default {
           method: 'get',
           responseType: 'blob'
         })
-        const missing = await saveContractDocumentsZip(response, '销售单证件_' + (row.orderNo || row.id) + '.zip')
+        const missing = await saveContractDocumentsZip(response)
         if (missing.length) this.$message.warning('已下载已有证件，缺少：' + missing.join('、'))
         else this.$message.success('销售单关单、检疫证件已下载')
       } catch (error) {

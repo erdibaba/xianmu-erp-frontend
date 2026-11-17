@@ -90,7 +90,7 @@ export default {
           await this.$confirm('该合同缺少' + missing.join('、') + '，是否继续下载已有证件？', '证件不完整', { type: 'warning', confirmButtonText: '下载已有证件', cancelButtonText: '取消' })
         }
         const response = await this.$http({ url: this.$http.adornUrl('/erp/contract-documents/download/' + row.id), method: 'get', responseType: 'blob' })
-        const missingNow = await saveContractDocumentsZip(response, '合同证件_' + String(row.contractNo || row.id).replace(/[\\/]/g, '_') + '.zip')
+        const missingNow = await saveContractDocumentsZip(response, data.info.archiveFilename)
         if (missingNow.length) this.$message.warning('已下载已有证件，缺少：' + missingNow.join('、'))
         else this.$message.success('合同证件压缩包已下载')
       } catch (error) {

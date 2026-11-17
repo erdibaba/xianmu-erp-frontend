@@ -36,9 +36,10 @@ function safeFilename (name) {
   // Server names must stay local, including when a proxy rewrites the download headers.
   // eslint-disable-next-line no-control-regex
   const basename = String(name || '').split(/[\\/]/).pop().replace(/[<>:"|?*\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g, '_')
-  let stem = basename.replace(/\.zip$/i, '').replace(/^[.\s]+|[.\s]+$/g, '').slice(0, 160)
+  let stem = basename.replace(/\.zip$/i, '').replace(/^[.\s]+|[.\s]+$/g, '')
   if (/^(con|prn|aux|nul|com\d|lpt\d)(\.|$)/i.test(stem)) stem = '_' + stem
-  return stem ? stem + '.zip' : ''
+  const filename = stem ? stem + '.zip' : ''
+  return filename.length <= 180 && new Blob([filename]).size <= 240 ? filename : ''
 }
 
 function filename (response, fallback) {
@@ -53,7 +54,9 @@ function filename (response, fallback) {
       if (name) return name
     } catch (error) {}
   }
-  return safeFilename(fallback) || '合同证件.zip'
+  const fallbackName = safeFilename(fallback)
+  if (fallbackName) return fallbackName
+  throw new Error('未获取到合同证件文件名，请刷新后重试')
 }
 
 export async function saveContractDocumentsZip (response, fallback) {
@@ -62,11 +65,12 @@ export async function saveContractDocumentsZip (response, fallback) {
   if (/json|text\/|(?:\/|\+)xml(?:;|$)/i.test(type) || await readText(blob.slice(0, 4)) !== 'PK\u0003\u0004') {
     throw new Error(await contractDocumentErrorMessage(response))
   }
+  const downloadName = filename(response, fallback)
   const url = URL.createObjectURL(blob)
   const link = document.createElement('a')
   try {
     link.href = url
-    link.download = filename(response, fallback)
+    link.download = downloadName
     document.body.appendChild(link)
     link.click()
   } finally {

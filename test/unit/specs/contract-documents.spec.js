@@ -6,8 +6,9 @@ import { contractDocumentErrorMessage, missingDocumentNames, saveContractDocumen
 const source = fs.readFileSync(path.resolve(__dirname, '../../../src/views/modules/erp/contract-documents.vue'), 'utf8')
 const compiler = require('vue-template-compiler')
 const row = { id: 12, contractNo: 'B227758/9' }
+const namedArchive = 'B227758-9-MCRU0000001-关单检疫.zip'
 const archive = (headers = {}) => ({ data: new Blob(['PK\u0003\u0004originals']), headers })
-const info = (changes = {}) => ({ data: { code: 0, info: Object.assign({ downloadable: true, customsCount: 1, quarantineCount: 1, missingTypes: [] }, changes) } })
+const info = (changes = {}) => ({ data: { code: 0, info: Object.assign({ downloadable: true, customsCount: 1, quarantineCount: 1, missingTypes: [], archiveFilename: namedArchive }, changes) } })
 
 function asyncMock () {
   const mock = jest.fn()
@@ -129,7 +130,7 @@ describe('contract documents readonly page', () => {
 
   it('checks existing documents then downloads just the selected confirmation as ZIP', async () => {
     const vm = context()
-    const name = '合同证件_B227758_9.zip'
+    const name = namedArchive
     vm.$http.mockResolvedValueOnce(info()).mockResolvedValueOnce(archive({ 'content-type': 'application/zip', 'content-disposition': `attachment; filename*=UTF-8''${encodeURIComponent(name)}` }))
     const snapshot = JSON.stringify(row)
     await vm.downloadHandle(row)
@@ -149,7 +150,7 @@ describe('contract documents readonly page', () => {
     await vm.downloadHandle(row)
     expect(vm.$confirm.mock.calls[0][0]).toContain('缺少报关单')
     expect(vm.$message.warning).toHaveBeenCalledWith('已下载已有证件，缺少：报关单')
-    expect(downloads).toEqual(['合同证件_B227758_9.zip'])
+    expect(downloads).toEqual([namedArchive])
   })
 
   it('cancelling the partial-document prompt never requests a ZIP', async () => {
