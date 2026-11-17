@@ -238,6 +238,9 @@
           <el-table-column prop="productName" label="中文名称" min-width="150" show-overflow-tooltip></el-table-column>
           <el-table-column prop="productNameEn" label="英文名称" min-width="220" show-overflow-tooltip></el-table-column>
           <el-table-column prop="productSpec" label="规格" width="90"></el-table-column>
+          <el-table-column label="定量（KG/箱）" width="130" align="right">
+            <template slot-scope="scope">{{ packingUnitWeightText(scope.row.packingUnitWeightKg) }}</template>
+          </el-table-column>
           <el-table-column prop="unit" label="单位" width="80"></el-table-column>
 
           <el-table-column label="规格重量" width="110">
@@ -283,6 +286,9 @@
           </el-table-column>
 
           <el-table-column prop="packingBoxes" label="装箱单箱数" width="100"></el-table-column>
+          <el-table-column label="实收重量KG" width="150">
+            <template slot-scope="scope"><el-input-number v-model="scope.row.actualWeightKg" :disabled="readonly" :controls="false" :precision="6" :min="0" size="mini" style="width:100%;"></el-input-number></template>
+          </el-table-column>
           <el-table-column prop="factoryNo" label="厂号" width="100" show-overflow-tooltip></el-table-column>
           <el-table-column label="报损重量(KG)" width="120" align="right">
             <template slot-scope="scope">{{ formatDamageWeight(scope.row.damageWeightKg) }}</template>
@@ -339,9 +345,27 @@
 
     <span slot="footer" class="dialog-footer">
       <el-button @click="visible = false">取消</el-button>
+      <el-button @click="openReceiptCheck">实收明细核对</el-button>
       <el-button v-if="!readonly" type="primary" :loading="saveLoading" @click="dataFormSubmit()">保存</el-button>
     </span>
 
+    <el-dialog title="实收明细核对" :visible.sync="receiptCheckVisible" width="92%" append-to-body>
+      <el-alert title="请按生产日期、效期填写实收箱数和重量。未到货批次填0；不按均重推算，原装箱单不变。" type="info" :closable="false"></el-alert>
+      <el-table :data="receiptCheckRows" border height="450">
+        <el-table-column prop="productCode" label="产品编码" width="110"></el-table-column>
+        <el-table-column prop="productName" label="产品名称" min-width="160"></el-table-column>
+        <el-table-column label="生产日期" width="120"><template slot-scope="scope">{{ formatDate(scope.row.productionDate) }}</template></el-table-column>
+        <el-table-column label="过期日期" width="120"><template slot-scope="scope">{{ formatDate(scope.row.expiryDate) }}</template></el-table-column>
+        <el-table-column prop="packingBoxes" label="装箱单箱数" width="100"></el-table-column>
+        <el-table-column prop="packingWeightKg" label="装箱单重量KG" width="140"></el-table-column>
+        <el-table-column label="实收箱数" width="140"><template slot-scope="scope"><el-input-number v-model="scope.row.actualQty" :disabled="readonly" :controls="false" :min="0" :precision="0" size="mini" style="width:100%;"></el-input-number></template></el-table-column>
+        <el-table-column label="实收重量KG" width="160"><template slot-scope="scope"><el-input-number v-model="scope.row.actualWeightKg" :disabled="readonly" :controls="false" :min="0" :precision="6" size="mini" style="width:100%;"></el-input-number></template></el-table-column>
+        <el-table-column label="箱数差异" width="110"><template slot-scope="scope">{{ isEmptyNumber(scope.row.actualQty) ? '-' : scope.row.actualQty - (scope.row.packingBoxes || 0) }}</template></el-table-column>
+      </el-table>
+      <div v-if="dataForm.receiptDifferenceSummary">已保存差异：{{ dataForm.receiptDifferenceSummary }}</div>
+      <div v-if="dataForm.receiptDifferenceReason">差异原因：{{ dataForm.receiptDifferenceReason }}</div>
+      <span slot="footer"><el-button @click="receiptCheckVisible = false">关闭</el-button><el-button v-if="!readonly" type="primary" @click="applyReceiptCheck">确认实收明细</el-button></span>
+    </el-dialog>
     <el-dialog
       title="归档原件"
       append-to-body
@@ -453,6 +477,8 @@ export default {
       damageDialogVisible: false,
       detailLoading: false,
       saveLoading: false,
+      receiptCheckVisible: false,
+      receiptCheckRows: [],
       packingDraftLoading: false,
       damageSaving: false,
       skuTableHeight: 300,
@@ -844,10 +870,13 @@ export default {
         productName: '',
         productNameEn: '',
         productSpec: '',
+        packingUnitWeightKg: null,
         factoryNo: '',
         unit: '',
         expectedQty: 0,
         actualQty: 0,
+        actualWeightKg: null,
+        receiptBatchList: [],
         packingBoxes: 0,
         damageWeightKg: null,
         damageReason: '',
@@ -874,7 +903,7 @@ export default {
     },
     syncProductRows (itemList) {
       itemList.forEach(row => {
-        const normalizedCode = this.extractProductCodeFromSku(row.skuCode) || this.normalizeProductCode(row.productCode)
+        const normalizedCode = this.normalizeProductCode(row.productCode) || this.extractProductCodeFromSku(row.skuCode)
         row._recognizedProductCode = row._recognizedProductCode || normalizedCode
         const product = row.productId
           ? this.productList.find(item => String(item.id) === String(row.productId))
@@ -883,10 +912,17 @@ export default {
           this.applyProductToRow(row, product, itemList)
           return
         }
+        // Packing drafts already contain a resolved product; a paginated selector
+        // need not include it in the currently loaded options.
+        if (row.productId && row.packingItemId) {
+          this.assignPackingBoxes(row, normalizedCode, itemList)
+          return
+        }
         row.productId = ''
         row.productCode = row._recognizedProductCode || normalizedCode || ''
         row.productSpec = ''
         row.unit = ''
+        row.packingUnitWeightKg = null
         row.packingBoxes = 0
         row.productName = row._recognizedProductName || row.productName
         row.productNameEn = row._recognizedProductNameEn || row.productNameEn
@@ -901,10 +937,13 @@ export default {
         productName: '',
         productNameEn: '',
         productSpec: '',
+        packingUnitWeightKg: null,
         factoryNo: '',
         unit: '',
         expectedQty: null,
         actualQty: null,
+        actualWeightKg: null,
+        receiptBatchList: [],
         packingBoxes: 0,
         damageWeightKg: null,
         damageReason: '',
@@ -932,6 +971,17 @@ export default {
       }
       this.dataForm.itemList.push(this.defaultItemRow())
     },
+    fillPackingReceiptValues (rows) {
+      rows.forEach(item => {
+        this.$set(item, 'actualWeightKg', this.isEmptyNumber(item.totalWeightKg) ? null : Number(item.totalWeightKg))
+        const option = this.receiptOption(item)
+        this.$set(item, 'receiptBatchList', ((option && option.batches) || []).map(batch => ({
+          packingBatchId: batch.id,
+          actualQty: this.isEmptyNumber(batch.boxCount) ? null : Number(batch.boxCount),
+          actualWeightKg: this.isEmptyNumber(batch.weight) ? null : Number(batch.weight)
+        })))
+      })
+    },
     applyPackingDraft () {
       if (this.readonly || this.packingDraftLoading) {
         return
@@ -956,13 +1006,15 @@ export default {
           params: this.$http.adornParams({
             confirmId: this.dataForm.confirmId || 0
           })
-        }).then(({ data }) => {
+        }).then(async ({ data }) => {
           if (!data || data.code !== 0) {
             this.$message.error((data && data.msg) || '装箱单数据带入失败')
             return
           }
           const draft = data.inboundDraft || {}
+          await this.loadPackingBoxMap(this.dataForm.presaleOrderId, this.dataForm.confirmId)
           const rows = this.normalizeForm({ itemList: draft.itemList || [] }).itemList
+          this.fillPackingReceiptValues(rows)
           if (!rows.length) {
             this.$message.warning('当前装箱单没有可带入的产品明细')
             return
@@ -994,21 +1046,20 @@ export default {
       this.dataForm.itemList.splice(index, 1)
     },
     extractProductCodeFromSku (skuCode) {
+      const sku = String(skuCode || '').trim()
+      const exact = this.productList.filter(item => sku === item.productCode || sku.startsWith(item.productCode + '-'))
+        .sort((a, b) => b.productCode.length - a.productCode.length)
+      if (exact.length) return exact[0].productCode
       const text = String(skuCode || '').toUpperCase()
-      const fMatch = text.match(/F(\d{5})/)
+      const fMatch = text.match(/^F(\d{5})(?:-|$)/)
       if (fMatch) {
         return fMatch[1]
       }
-      const match = text.match(/C?(\d{5})/)
+      const match = text.match(/^C?(\d{5})(?:-|$)/)
       return match ? match[1] : ''
     },
     normalizeProductCode (code) {
-      const text = String(code || '').toUpperCase().replace(/[^A-Z0-9]/g, '')
-      const fMatch = text.match(/^F(\d{5})/)
-      if (fMatch) {
-        return fMatch[1]
-      }
-      return text.replace(/[^0-9]/g, '')
+      return String(code || '').trim()
     },
     skuChangeHandle (row) {
       const normalizedCode = this.extractProductCodeFromSku(row.skuCode)
@@ -1022,6 +1073,7 @@ export default {
       row.productCode = row._recognizedProductCode || normalizedCode || ''
       row.productSpec = ''
       row.unit = ''
+      row.packingUnitWeightKg = null
       row.packingBoxes = 0
       row.productName = row._recognizedProductName || row.productName
       row.productNameEn = row._recognizedProductNameEn || row.productNameEn
@@ -1041,6 +1093,7 @@ export default {
     assignPackingBoxes (row, productCode, itemList) {
       const options = this.packingBoxOptionMap[String(productCode)] || []
       if (!options.length) {
+        row.packingUnitWeightKg = null
         if (this.packingBoxMap[String(productCode)] !== undefined) {
           row.packingBoxes = this.packingBoxMap[String(productCode)] || 0
         }
@@ -1050,8 +1103,9 @@ export default {
       const usedIds = (itemList || this.dataForm.itemList || [])
         .filter(item => item !== row && item._packingItemId)
         .map(item => String(item._packingItemId))
-      let option = null
-      if (normalizedFactoryNo) {
+      let option = row._packingItemId
+        ? options.find(item => String(item.packingItemId) === String(row._packingItemId)) : null
+      if (!option && normalizedFactoryNo) {
         option = options.find(item =>
           this.normalizeFactoryNo(item.factoryNo) === normalizedFactoryNo &&
           usedIds.indexOf(String(item.packingItemId)) < 0)
@@ -1065,6 +1119,9 @@ export default {
       row._packingItemId = option.packingItemId
       row.factoryNo = option.factoryNo || row.factoryNo || ''
       row.packingBoxes = this.toNumber(option.totalBoxes)
+      row.packingUnitWeightKg = option.productId && row.productId && String(option.productId) === String(row.productId)
+        ? this.calculatePackingUnitWeight(option.totalWeightKg, option.totalBoxes)
+        : null
     },
     normalizeFactoryNo (factoryNo) {
       return String(factoryNo || '').toUpperCase().replace(/[^A-Z0-9]/g, '').replace(/^ME/, '')
@@ -1112,6 +1169,7 @@ export default {
         row.productCode = row._recognizedProductCode || ''
         row.productSpec = ''
         row.unit = ''
+        row.packingUnitWeightKg = null
         row.packingBoxes = 0
         row.productName = row._recognizedProductName || row.productName
         row.productNameEn = row._recognizedProductNameEn || row.productNameEn
@@ -1124,6 +1182,7 @@ export default {
         row.productCode = row._recognizedProductCode || ''
         row.productSpec = ''
         row.unit = ''
+        row.packingUnitWeightKg = null
         row.packingBoxes = 0
         row.productName = row._recognizedProductName || row.productName
         row.productNameEn = row._recognizedProductNameEn || row.productNameEn
@@ -1137,6 +1196,21 @@ export default {
       }
       const parsed = Number(value)
       return isNaN(parsed) ? 0 : parsed
+    },
+    calculatePackingUnitWeight (weight, boxes) {
+      const totalWeight = Number(weight)
+      const totalBoxes = Number(boxes)
+      if (!Number.isFinite(totalWeight) || totalWeight < 0 || !Number.isFinite(totalBoxes) || totalBoxes <= 0) {
+        return null
+      }
+      return Number((totalWeight / totalBoxes).toFixed(2))
+    },
+    packingUnitWeightText (value) {
+      if (value === null || value === undefined || String(value).trim() === '') {
+        return ''
+      }
+      const parsed = Number(value)
+      return Number.isFinite(parsed) && parsed >= 0 ? parsed.toFixed(2) : ''
     },
     isEmptyNumber (value) {
       return value === '' || value === null || value === undefined
@@ -1240,11 +1314,52 @@ export default {
       const token = this.$cookie.get('token') || ''
       window.open(this.$http.adornUrl(`/erp/inbound/download/file/${row.id}?preview=1&token=${encodeURIComponent(token)}`), '_blank')
     },
-    dataFormSubmit () {
-      if (this.readonly) {
+    receiptOption (item) {
+      return (this.packingBoxOptionMap[String(item.productCode)] || []).find(option =>
+        String(option.packingItemId) === String(item._packingItemId || item.packingItemId))
+    },
+    openReceiptCheck () {
+      this.receiptCheckRows = []
+      ;(this.dataForm.itemList || []).forEach((item, itemIndex) => {
+        const option = this.receiptOption(item)
+        const batches = (option && option.batches) || []
+        const sources = batches.length ? batches : [{ id: null, productionDate: item.productionDate, expiryDate: item.expiryDate, boxCount: option ? option.totalBoxes : 0, weight: option ? option.totalWeightKg : null }]
+        sources.forEach(batch => {
+          const saved = (item.receiptBatchList || []).find(row => String(row.packingBatchId) === String(batch.id))
+          this.receiptCheckRows.push({
+            itemIndex,
+            packingBatchId: batch.id,
+            productCode: item.productCode,
+            productName: item.productName,
+            productionDate: batch.productionDate,
+            expiryDate: batch.expiryDate,
+            packingBoxes: batch.boxCount,
+            packingWeightKg: batch.weight,
+            actualQty: sources.length === 1 ? item.actualQty : (saved ? saved.actualQty : null),
+            actualWeightKg: sources.length === 1 ? item.actualWeightKg : (saved ? saved.actualWeightKg : null)
+          })
+        })
+      })
+      this.receiptCheckVisible = true
+    },
+    applyReceiptCheck () {
+      if (this.receiptCheckRows.some(row => this.isEmptyNumber(row.actualQty) || this.isEmptyNumber(row.actualWeightKg) || Number(row.actualQty) < 0 || Number(row.actualWeightKg) < 0)) {
+        this.$message.error('请填写每个效期的实收箱数和重量，未到货填0')
         return
       }
-      this.$refs.dataForm.validate((valid) => {
+      ;(this.dataForm.itemList || []).forEach((item, index) => {
+        const rows = this.receiptCheckRows.filter(row => row.itemIndex === index)
+        this.$set(item, 'actualQty', rows.reduce((sum, row) => sum + Number(row.actualQty), 0))
+        this.$set(item, 'actualWeightKg', Number(rows.reduce((sum, row) => sum + Number(row.actualWeightKg), 0).toFixed(6)))
+        this.$set(item, 'receiptBatchList', rows.filter(row => row.packingBatchId).map(row => ({ packingBatchId: row.packingBatchId, actualQty: row.actualQty, actualWeightKg: row.actualWeightKg })))
+      })
+      this.receiptCheckVisible = false
+    },
+    dataFormSubmit () {
+      if (this.readonly || this.saveLoading) {
+        return
+      }
+      this.$refs.dataForm.validate(async (valid) => {
         if (!valid) {
           return false
         }
@@ -1269,16 +1384,53 @@ export default {
           this.$message.error(`第${itemList.indexOf(invalidActualQtyRow) + 1}行实收数不能为空`)
           return false
         }
-        const packingValidateMessage = this.validatePackingBoxMatch(itemList)
-        if (packingValidateMessage) {
-          this.$message.error(packingValidateMessage)
-          return false
+        if (!itemList.length || itemList.some(item => this.isEmptyNumber(item.actualWeightKg))) {
+          this.$message.error('请填写实收重量，并核对实收效期明细')
+          this.openReceiptCheck()
+          return
         }
+        const incomplete = itemList.some(item => {
+          const option = this.receiptOption(item)
+          const batches = (option && option.batches) || []
+          if (batches.length <= 1) {
+            this.$set(item, 'receiptBatchList', batches.map(batch => ({ packingBatchId: batch.id, actualQty: item.actualQty, actualWeightKg: item.actualWeightKg })))
+            return false
+          }
+          const receipts = item.receiptBatchList || []
+          return receipts.length !== batches.length || receipts.some(row => !batches.find(batch => String(batch.id) === String(row.packingBatchId))) ||
+            receipts.reduce((sum, row) => sum + Number(row.actualQty), 0) !== Number(item.actualQty) ||
+            Math.abs(receipts.reduce((sum, row) => sum + Number(row.actualWeightKg), 0) - Number(item.actualWeightKg)) > 0.0000001
+        })
+        if (incomplete) {
+          this.$message.error('请按效期核对实收明细，合计需与实收总数及重量一致')
+          this.openReceiptCheck()
+          return
+        }
+        const payload = this.buildSubmitData()
+        payload.receiptDifferenceConfirmed = false
+        const difference = this.validatePackingBoxMatch(itemList)
         this.saveLoading = true
+        if (difference) {
+          try {
+            const { value } = await this.$prompt(difference + '。库存按实收数和实收重量入账，原装箱单不变。请填写差异原因后确认保存。', '差异入库确认', {
+              inputType: 'textarea',
+              inputValue: this.dataForm.receiptDifferenceReason || '',
+              inputValidator: value => (String(value || '').trim().length > 0 && String(value || '').trim().length <= 500) || '请填写1至500字差异原因',
+              confirmButtonText: '确认差异并保存',
+              cancelButtonText: '返回核对',
+              closeOnClickModal: false
+            })
+            payload.receiptDifferenceReason = String(value).trim()
+            payload.receiptDifferenceConfirmed = true
+          } catch (e) {
+            this.saveLoading = false
+            return
+          }
+        }
         this.$http({
           url: this.$http.adornUrl(`/erp/inbound/${this.dataForm.id ? 'update' : 'save'}`),
           method: 'post',
-          data: this.$http.adornData(this.buildSubmitData())
+          data: this.$http.adornData(payload)
         }).then(({ data }) => {
           if (data && data.code === 0) {
             this.$message.success('保存成功')
@@ -1312,6 +1464,8 @@ export default {
           unit: item.unit,
           expectedQty: item.expectedQty,
           actualQty: item.actualQty,
+          actualWeightKg: item.actualWeightKg,
+          receiptBatchList: (item.receiptBatchList || []).map(row => ({ packingBatchId: row.packingBatchId, actualQty: row.actualQty, actualWeightKg: row.actualWeightKg })),
           packingBoxes: item.packingBoxes,
           packingItemId: item._packingItemId || item.packingItemId || null,
           factoryNo: item.factoryNo,
@@ -1327,27 +1481,39 @@ export default {
     },
     validatePackingBoxMatch (itemList) {
       const actualQtyByCode = {}
-      const packingBoxesByCode = {}
+      const packingBoxesByCode = this.packingBoxMap
+      const differences = []
       ;(itemList || []).forEach(item => {
         const productCode = String(item.productCode || '').trim()
         if (!productCode) {
           return
         }
         actualQtyByCode[productCode] = this.toNumber(actualQtyByCode[productCode]) + this.toNumber(item.actualQty)
-        packingBoxesByCode[productCode] =
-          this.toNumber(packingBoxesByCode[productCode]) + this.toNumber(item.packingBoxes)
+        const option = this.receiptOption(item)
+        if (option && Number(option.totalBoxes) !== Number(item.actualQty)) {
+          differences.push(`产品${productCode}厂号${option.factoryNo || '-'}装箱${option.totalBoxes}箱，实收${item.actualQty}箱`)
+        }
+        if (option && option.totalWeightKg !== null && option.totalWeightKg !== undefined && Math.abs(Number(item.actualWeightKg) - Number(option.totalWeightKg)) > 0.0000001) {
+          differences.push(`产品${productCode}装箱${option.totalWeightKg}KG，实收${item.actualWeightKg}KG`)
+        }
+        ;(item.receiptBatchList || []).forEach(receipt => {
+          const batch = option && (option.batches || []).find(row => String(row.id) === String(receipt.packingBatchId))
+          if (batch && (Number(batch.boxCount) !== Number(receipt.actualQty) || (batch.weight !== null && batch.weight !== undefined && Math.abs(Number(batch.weight) - Number(receipt.actualWeightKg)) > 0.0000001))) {
+            differences.push(`产品${productCode}效期${this.formatDate(batch.expiryDate)}：装箱${batch.boxCount}箱/${batch.weight == null ? '-' : batch.weight}KG，实收${receipt.actualQty}箱/${receipt.actualWeightKg}KG`)
+          }
+        })
       })
-      const mismatchCode = Object.keys(packingBoxesByCode).find(productCode =>
-        this.toNumber(actualQtyByCode[productCode]) !== this.toNumber(packingBoxesByCode[productCode]))
-      if (mismatchCode) {
-        return `产品${mismatchCode}的实收数与装箱单箱数不一致，请核对`
-      }
+      Array.from(new Set(Object.keys(packingBoxesByCode).concat(Object.keys(actualQtyByCode)))).forEach(code => {
+        const expected = this.toNumber(packingBoxesByCode[code])
+        const actual = this.toNumber(actualQtyByCode[code])
+        if (actual !== expected) differences.push(`产品${code}装箱${expected}箱，实收${actual}箱，${actual < expected ? '少' : '多'}${Math.abs(actual - expected)}箱`)
+      })
       const totalActualQty = Object.keys(actualQtyByCode).reduce((sum, productCode) => sum + this.toNumber(actualQtyByCode[productCode]), 0)
       const totalPackingBoxes = Object.keys(packingBoxesByCode).reduce((sum, productCode) => sum + this.toNumber(packingBoxesByCode[productCode]), 0)
       if (totalActualQty !== totalPackingBoxes) {
-        return '入库单总实收数与装箱单总箱数不一致，请核对'
+        differences.push(`合计装箱${totalPackingBoxes}箱，实收${totalActualQty}箱，差异${totalActualQty - totalPackingBoxes}箱`)
       }
-      return ''
+      return differences.join('；')
     }
   }
 }

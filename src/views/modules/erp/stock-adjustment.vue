@@ -1,7 +1,7 @@
 <template>
   <div class="mod-erp-stock-adjustment">
     <el-tabs v-model="activeTab" type="border-card" @tab-click="handleTabChange">
-      <el-tab-pane label="转仓库" name="WAREHOUSE_TRANSFER">
+      <el-tab-pane v-if="!dataScopeReadonly" label="转仓库" name="WAREHOUSE_TRANSFER">
         <div class="adjust-tip">只调整库存所在仓库，不改变冷冻/冷鲜、生产日期和过期日期。</div>
         <adjustment-panel
           ref="warehousePanel"
@@ -9,7 +9,7 @@
           :warehouse-list="warehouseList">
         </adjustment-panel>
       </el-tab-pane>
-      <el-tab-pane label="冷鲜转冷冻" name="FRESH_TO_FROZEN">
+      <el-tab-pane v-if="!dataScopeReadonly" label="冷鲜转冷冻" name="FRESH_TO_FROZEN">
         <div class="adjust-tip">只能选择当前非冷冻库存；生产日期不可改，转冷冻后需要重新填写过期日期。</div>
         <adjustment-panel
           ref="freshPanel"
@@ -17,8 +17,8 @@
           :warehouse-list="warehouseList">
         </adjustment-panel>
       </el-tab-pane>
-      <el-tab-pane v-if="isAuth('erp:inventory-adjustment:weight')" label="重量盘盈盘亏" name="WEIGHT_GAIN_LOSS">
-        <div class="adjust-tip weight-adjust-tip">只修正当前可售重量，不改变箱数、仓库、温区、生产日期和过期日期，也不联动出库。</div>
+      <el-tab-pane v-if="isAuth('erp:inventory-adjustment:weight')" label="箱数/重量盘盈盘亏" name="WEIGHT_GAIN_LOSS">
+        <div class="adjust-tip weight-adjust-tip">修正当前可售箱数和重量，支持小数箱数及清零；不改变仓库、货权、温区和效期，不联动销售、出库和贷款。</div>
         <adjustment-panel
           ref="weightPanel"
           adjustment-type="WEIGHT_GAIN_LOSS"
@@ -33,6 +33,9 @@
 </template>
 
 <script>
+  import FreshPackagingDialog from './fresh-packaging-dialog'
+  import { freshPackagingLabel, validateFreshAdjustmentRows } from '@/utils/fresh-packaging'
+
   const AdjustmentPanel = {
     name: 'AdjustmentPanel',
     props: {
@@ -46,6 +49,9 @@
       }
     },
     data () {
+      const now = new Date()
+      const pad = value => String(value).padStart(2, '0')
+      const today = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
       return {
         query: {
           keyword: '',
@@ -60,10 +66,12 @@
         recognizedFileList: [],
         defaultTargetWarehouseId: '',
         defaultTargetWarehouseName: '',
+        businessDate: today,
         extendDays: '',
         loading: false,
         containerLoading: false,
-        uploadLoading: false
+        uploadLoading: false,
+        submitting: false
       }
     },
     computed: {
@@ -98,6 +106,7 @@
       }
     },
     methods: {
+      freshPackagingLabel,
       getDataList () {
         if (!this.query.warehouseId) {
           this.$message.warning('请先选择仓库')
@@ -118,7 +127,8 @@
         }).then(({data}) => {
           if (data && data.code === 0) {
             this.dataList = (data.list || []).map(item => Object.assign({}, item, {
-              transferBoxes: '',
+              transferBoxes: Number(item.adjustableBoxes == null ? item.availableBoxes : item.adjustableBoxes) === 0 ? 0 : '',
+              transferPriority: 'AVAILABLE_FIRST',
               transferWeightKg: '',
               targetWarehouseId: '',
               targetWarehouseName: '',
@@ -287,6 +297,8 @@
         return Object.assign({}, item, {
           _unmatched: !matched,
           _recognized: true,
+          freshPackagingType: '',
+          transferPriority: 'AVAILABLE_FIRST',
           productCode: matched ? item.productCode : item.recognizedProductCode,
           productName: matched ? item.productName : item.recognizedProductName,
           productNameEn: item.productNameEn || '',
@@ -294,7 +306,7 @@
           containerNo: item.containerNo || item.recognizedContainerNo || '',
           factoryNo: item.factoryNo || item.recognizedFactoryNo || '',
           temperatureZone: item.temperatureZone || (this.isFreshToFrozen ? '冷鲜' : ''),
-          transferBoxes: item.recognizedActualQty || '',
+          transferBoxes: item.recognizedActualQty == null ? '' : item.recognizedActualQty,
           transferWeightKg: item.recognizedTotalWeightKg || '',
           targetWarehouseId: this.defaultTargetWarehouseId || '',
           targetWarehouseName: this.defaultTargetWarehouseName || '',
@@ -314,9 +326,12 @@
       },
       buildAdjustRow (row) {
         return Object.assign({}, row, {
-          transferBoxes: this.isWeightGainLoss ? row.availableBoxes : (row.transferBoxes || ''),
+          freshPackagingType: row.freshPackagingType || '',
+          transferPriority: row.transferPriority || 'AVAILABLE_FIRST',
+          transferBoxes: this.isWeightGainLoss ? row.availableBoxes : (row.transferBoxes == null ? '' : row.transferBoxes),
           transferWeightKg: this.isWeightGainLoss ? row.availableWeightKg : (row.transferWeightKg || ''),
           adjustedWeightKg: this.isWeightGainLoss ? row.availableWeightKg : '',
+          adjustedBoxes: this.isWeightGainLoss ? row.availableBoxes : '',
           remark: row.remark || '',
           targetWarehouseId: row.targetWarehouseId || this.defaultTargetWarehouseId || '',
           targetWarehouseName: row.targetWarehouseName || this.defaultTargetWarehouseName || '',
@@ -326,6 +341,7 @@
       upsertAdjustRow (row) {
         const index = this.adjustList.findIndex(item => this.sameLot(item, row))
         if (index >= 0) {
+          if (this.isFreshToFrozen && this.adjustList.filter(item => this.sameLot(item, row)).length > 1) return this.adjustList[index]
           const merged = Object.assign({}, this.adjustList[index], row)
           this.$set(this.adjustList, index, merged)
           return merged
@@ -333,11 +349,17 @@
         this.adjustList.push(row)
         return row
       },
+      splitAdjustRow (index) {
+        const source = this.adjustList[index]
+        if (this.adjustList.filter(row => this.sameLot(row, source)).length >= 2) { this.$message.warning('该来源已拆分，请分别填写原箱／换箱'); return }
+        this.adjustList.splice(index + 1, 0, Object.assign({}, source, { freshPackagingType: '', transferBoxes: '', transferWeightKg: '' }))
+      },
       removeAdjustRow (index) {
         this.adjustList.splice(index, 1)
       },
       sameLot (left, right) {
-        return String(left.sourceAdjustmentItemId || '') === String(right.sourceAdjustmentItemId || '') &&
+        return String(left.ownershipName || '') === String(right.ownershipName || '') &&
+          String(left.sourceAdjustmentItemId || '') === String(right.sourceAdjustmentItemId || '') &&
           String(left.inboundItemId || '') === String(right.inboundItemId || '') &&
           String(left.packingItemId || '') === String(right.packingItemId || '') &&
           String(left.batchId || '') === String(right.batchId || '') &&
@@ -347,7 +369,8 @@
           this.formatDate(left.productionDate) === this.formatDate(right.productionDate) &&
           this.formatDate(left.expiryDate) === this.formatDate(right.expiryDate)
       },
-      submitHandle () {
+      async submitHandle () {
+        if (this.submitting) return
         if (!this.adjustList.length) {
           this.$message.warning('请先加入待调整列表')
           return
@@ -357,20 +380,18 @@
           this.$message.warning(message)
           return
         }
-        const loading = this.$loading({
-          lock: true,
-          text: '正在确认库存调整...',
-          spinner: 'el-icon-loading',
-          background: 'rgba(255, 255, 255, 0.65)'
-        })
-        this.$http({
-          url: this.$http.adornUrl('/erp/inventory-adjustment/save'),
-          method: 'post',
-          data: this.$http.adornData({
+        this.submitting = true
+        let loading
+        try {
+          const makePayload = () => ({
             adjustmentType: this.adjustmentType,
+            businessDate: this.businessDate,
             fileList: this.recognizedFileList,
             itemList: this.adjustList.map(row => ({
               sourceAdjustmentItemId: row.sourceAdjustmentItemId,
+              sourceOwnershipName: row.ownershipName,
+              freshPackagingType: row.freshPackagingType,
+              transferPriority: row.transferPriority || 'AVAILABLE_FIRST',
               sourceInboundOrderId: row.inboundOrderId,
               sourceInboundItemId: row.inboundItemId,
               sourcePackingItemId: row.packingItemId,
@@ -382,11 +403,21 @@
               transferBoxes: Number(row.transferBoxes),
               transferWeightKg: this.normalizeAmount(row.transferWeightKg),
               adjustedWeightKg: this.normalizeAmount(row.adjustedWeightKg),
+              adjustedBoxes: this.isWeightGainLoss ? Number(row.adjustedBoxes) : null,
               remark: row.remark
             }))
           })
-        }).then(({data}) => {
-          loading.close()
+          if (!this.isWeightGainLoss) {
+            const version = () => ({ payload: makePayload(), sources: this.adjustList })
+            const original = JSON.stringify(version())
+            const { boxWeightRows, confirmBoxWeight } = await import('@/utils/box-weight-warning')
+            if (original !== JSON.stringify(version())) { this.$message.warning('库存调整资料已变化，请重新核对后提交'); return }
+            if (!await confirmBoxWeight(this, () => boxWeightRows(this.adjustList, 'TRANSFER'), { title: this.isWarehouseTransfer ? '倒库' : '鲜转冻', version })) return
+          }
+          const currentError = this.validateRows()
+          if (currentError) { this.$message.warning(currentError); return }
+          loading = this.$loading({ lock: true, text: '正在确认库存调整...', spinner: 'el-icon-loading', background: 'rgba(255, 255, 255, 0.65)' })
+          const { data } = await this.$http({ url: this.$http.adornUrl('/erp/inventory-adjustment/save'), method: 'post', data: this.$http.adornData(makePayload()) })
           if (data && data.code === 0) {
             this.$message.success('库存调整已确认')
             this.recognizedFileList = []
@@ -397,11 +428,18 @@
           } else {
             this.$message.error((data && data.msg) || '库存调整失败')
           }
-        }).catch(() => {
-          loading.close()
-        })
+        } catch (error) {
+          this.$message.error(error.message || '库存调整失败，请核对结果后重试')
+        } finally {
+          this.submitting = false
+          if (loading) loading.close()
+        }
       },
       validateRows () {
+        if (this.isFreshToFrozen) {
+          const packagingError = validateFreshAdjustmentRows(this.adjustList, (left, right) => this.sameLot(left, right))
+          if (packagingError) return packagingError
+        }
         for (let i = 0; i < this.adjustList.length; i++) {
           const row = this.adjustList[i]
           const rowNo = i + 1
@@ -411,20 +449,25 @@
           if (this.isWeightGainLoss) {
             const adjustedWeight = Number(this.normalizeAmount(row.adjustedWeightKg))
             const currentWeight = Number(this.normalizeAmount(row.availableWeightKg))
-            if (!adjustedWeight || adjustedWeight <= 0) return `第${rowNo}行盘点后重量必须大于0`
-            if (Math.abs(adjustedWeight - currentWeight) < 0.005) return `第${rowNo}行盘点后重量与当前重量相同，无需调整`
+            const adjustedBoxes = Number(row.adjustedBoxes)
+            if (row.adjustedBoxes == null || String(row.adjustedBoxes).trim() === '' || !Number.isFinite(adjustedBoxes) || adjustedBoxes < 0) return `第${rowNo}行请输入非负的盘点后箱数`
+            if (this.normalizeAmount(row.adjustedWeightKg) === '' || !Number.isFinite(adjustedWeight) || adjustedWeight < 0) return `第${rowNo}行请输入非负的盘点后重量`
+            if (Math.abs(adjustedWeight - currentWeight) < 0.0000005 && Math.abs(adjustedBoxes - Number(row.availableBoxes)) < 0.0005) return `第${rowNo}行盘点后箱数、重量均未变化，无需调整`
             if (!String(row.remark || '').trim()) return `第${rowNo}行请填写盘盈盘亏原因`
             if (String(row.remark || '').trim().length > 200) return `第${rowNo}行盘盈盘亏原因不能超过200字`
             continue
           }
-          if (!boxes || boxes <= 0) return `第${rowNo}行调整箱数必须大于0`
-          if (boxes > Number(row.availableBoxes || 0)) return `第${rowNo}行调整箱数不能大于可售箱数`
-          if (!weight || weight <= 0) return `第${rowNo}行调整重量必须大于0`
-          if (this.isWarehouseTransfer && weight > Number(row.availableWeightKg || 0)) return `第${rowNo}行调整重量不能大于可售重量`
+          if (row.transferBoxes == null || String(row.transferBoxes).trim() === '' || !Number.isFinite(boxes)) return `第${rowNo}行请输入调整箱数，仅调整重量时请填写0`
+          if (boxes < 0) return `第${rowNo}行调整箱数不能小于0`
+          if (boxes > this.adjustable(row, 'Boxes') + 0.0000001) return `第${rowNo}行调整箱数超过可调整箱数；关联计划的占用需先删除出库批次`
+          if (!Number.isFinite(weight) || weight <= 0) return `第${rowNo}行调整重量必须大于0`
+          if (weight > this.adjustable(row, 'WeightKg') + 0.0000001) return `第${rowNo}行调整重量超过可调整重量；关联计划的占用需先删除出库批次`
           if (this.isWarehouseTransfer) {
+            if (!this.businessDate) return '请选择倒库日期'
             if (!row.targetWarehouseId) return `第${rowNo}行请选择目标仓库`
             if (String(row.targetWarehouseId) === String(row.warehouseId)) return `第${rowNo}行目标仓库不能和原仓库相同`
           } else {
+            if (!this.businessDate) return '请选择倒库日期'
             if (!row.targetWarehouseId) return `第${rowNo}行请选择转入仓库`
             if (!row.targetExpiryDate) return `第${rowNo}行请输入转冷冻后的过期日期`
           }
@@ -435,11 +478,33 @@
         if (value === null || value === undefined) return ''
         return String(value).replace(/,/g, '').trim()
       },
+      adjustable (row, dimension) {
+        const value = row['adjustable' + dimension]
+        return Math.max(0, Number(value == null ? row['available' + dimension] || 0 : value))
+      },
+      occupiedQuantity (row, dimension) {
+        return Number((Number(row['movableOccupied' + dimension] || 0) + Number(row['blockedOccupied' + dimension] || 0)).toFixed(6))
+      },
+      transferSplit (row) {
+        const split = (requested, available, occupied) => {
+          const total = Math.max(0, Number(requested) || 0)
+          const reserved = row.transferPriority === 'OCCUPIED_FIRST'
+            ? Math.min(total, Math.max(0, Number(occupied) || 0))
+            : Math.max(0, total - Math.max(0, Number(available) || 0))
+          return [total - reserved, reserved]
+        }
+        const boxes = split(row.transferBoxes, row.availableBoxes, row.movableOccupiedBoxes)
+        const weight = split(this.normalizeAmount(row.transferWeightKg), row.availableWeightKg, row.movableOccupiedWeightKg)
+        return `可售 ${boxes[0].toFixed(3)}箱 / ${weight[0].toFixed(6)}KG；占用 ${boxes[1].toFixed(3)}箱 / ${weight[1].toFixed(6)}KG`
+      },
+      canSelectTransfer (row) {
+        return this.isWeightGainLoss || this.adjustable(row, 'Boxes') > 0 || this.adjustable(row, 'WeightKg') > 0
+      },
       weightVariance (row) {
         const adjusted = Number(this.normalizeAmount(row.adjustedWeightKg))
         const current = Number(this.normalizeAmount(row.availableWeightKg))
         if (!Number.isFinite(adjusted) || !Number.isFinite(current)) return ''
-        return (adjusted - current).toFixed(2)
+        return (adjusted - current).toFixed(6)
       },
       weightVarianceType (row) {
         const value = Number(this.weightVariance(row))
@@ -466,7 +531,7 @@
           <div class="adjust-card-heading">
             <div>
               <div class="adjust-step-title"><span class="adjust-step-number">1</span>获取待调整库存</div>
-              <div class="adjust-step-desc">{{ isWeightGainLoss ? '按仓库、柜号和产品定位到生产日期批次后进行重量盘点。' : '可以按仓库和柜号查询，也可以上传单据识别。' }}</div>
+              <div class="adjust-step-desc">{{ isWeightGainLoss ? '按效期批次盘点可售箱数、重量，不调整已占用或已出库数据。' : '可以按仓库和柜号查询，也可以上传单据识别。' }}</div>
             </div>
           </div>
           <div class="adjust-source-layout" :class="{ 'query-only': isWeightGainLoss }">
@@ -527,10 +592,18 @@
             <el-button type="primary" plain size="small" @click="addSelectedToAdjustList()">加入调整列表</el-button>
           </div>
         <el-table ref="candidateTable" :data="dataList" border stripe height="300" v-loading="loading" @selection-change="selectionChangeHandle">
-          <el-table-column type="selection" width="45" align="center" header-align="center"></el-table-column>
+          <el-table-column type="selection" :selectable="canSelectTransfer" width="45" align="center" header-align="center"></el-table-column>
           <el-table-column type="index" label="序号" width="60" align="center" header-align="center"></el-table-column>
           <el-table-column prop="productCode" label="产品编码" width="110" align="center" header-align="center"></el-table-column>
           <el-table-column prop="productName" label="中文名称" min-width="150" show-overflow-tooltip></el-table-column>
+          <el-table-column v-if="!isWeightGainLoss" label="库存数量（箱 / KG）" width="265">
+            <template slot-scope="scope">
+              <div>可售：{{ scope.row.availableBoxes || 0 }}箱 / {{ scope.row.availableWeightKg || 0 }}KG</div>
+              <div style="color: #b76a00;">占用未出库：{{ occupiedQuantity(scope.row, 'Boxes') }}箱 / {{ occupiedQuantity(scope.row, 'WeightKg') }}KG</div>
+              <div style="font-weight: 600;">可调整：{{ adjustable(scope.row, 'Boxes') }}箱 / {{ adjustable(scope.row, 'WeightKg') }}KG</div>
+              <div v-if="Number(scope.row.blockedOccupiedBoxes) > 0 || Number(scope.row.blockedOccupiedWeightKg) > 0" style="color: #c45656;">含关联计划占用，受限部分需先删除批次</div>
+            </template>
+          </el-table-column>
           <el-table-column prop="productNameEn" label="英文名称" min-width="220" show-overflow-tooltip></el-table-column>
           <el-table-column prop="warehouseName" label="当前仓库" min-width="150" show-overflow-tooltip></el-table-column>
           <el-table-column prop="containerNo" label="柜号" min-width="130" show-overflow-tooltip></el-table-column>
@@ -544,6 +617,14 @@
           </el-table-column>
           <el-table-column prop="availableBoxes" label="可售箱数" width="95" align="right" header-align="center"></el-table-column>
           <el-table-column prop="availableWeightKg" label="可售重量KG" width="115" align="right" header-align="center"></el-table-column>
+          <el-table-column v-if="!isWeightGainLoss" prop="ownershipName" label="货权" min-width="160" show-overflow-tooltip></el-table-column>
+          <el-table-column v-if="!isWeightGainLoss" label="占用箱数" width="115" align="right"><template slot-scope="scope">{{ occupiedQuantity(scope.row, 'Boxes') }}</template></el-table-column>
+          <el-table-column v-if="!isWeightGainLoss" label="占用重量KG" width="135" align="right"><template slot-scope="scope">{{ occupiedQuantity(scope.row, 'WeightKg') }}</template></el-table-column>
+          <el-table-column v-if="!isWeightGainLoss" prop="movableOccupiedBoxes" label="可转占用箱数" width="125" align="right"></el-table-column>
+          <el-table-column v-if="!isWeightGainLoss" prop="movableOccupiedWeightKg" label="可转占用重量KG" width="145" align="right"></el-table-column>
+          <el-table-column v-if="!isWeightGainLoss" label="关联计划受限 箱/KG" width="205"><template slot-scope="scope">{{ scope.row.blockedOccupiedBoxes || 0 }} / {{ scope.row.blockedOccupiedWeightKg || 0 }}<div v-if="Number(scope.row.blockedOccupiedBoxes) > 0 || Number(scope.row.blockedOccupiedWeightKg) > 0" style="color: #e6a23c;">需先删除出库批次</div></template></el-table-column>
+          <el-table-column v-if="!isWeightGainLoss" prop="adjustableBoxes" label="可调整箱数" width="115"></el-table-column>
+          <el-table-column v-if="!isWeightGainLoss" prop="adjustableWeightKg" label="可调整重量KG" width="135"></el-table-column>
           <el-table-column prop="lotType" label="来源" width="90" align="center" header-align="center">
             <template slot-scope="scope">{{ scope.row.lotType === 'ADJUSTMENT' ? '调整后' : '入库' }}</template>
           </el-table-column>
@@ -558,6 +639,9 @@
             </div>
           </div>
           <el-form :inline="true" size="small" class="adjust-batch-form">
+            <el-form-item label="倒库日期">
+              <el-date-picker v-model="businessDate" type="date" value-format="yyyy-MM-dd" placeholder="请选择倒库日期" style="width: 150px;"></el-date-picker>
+            </el-form-item>
             <el-form-item :label="targetWarehouseLabel">
               <el-select v-model="defaultTargetWarehouseId" filterable clearable placeholder="请选择仓库" style="width: 210px;" @change="defaultTargetWarehouseChange">
                 <el-option v-for="item in warehouseList" :key="item.id" :label="item.warehouseName" :value="item.id"></el-option>
@@ -582,14 +666,22 @@
           <div class="adjust-section-heading adjust-list-heading">
             <div>
               <div class="adjust-step-title"><span class="adjust-step-number">{{ isWeightGainLoss ? 2 : 3 }}</span>待调整列表</div>
-              <div class="adjust-step-desc">{{ isWeightGainLoss ? '填写盘点后重量和原因；确认后通过反向调整更正，不联动出库。' : '核对箱数、重量和目标仓库后再确认，确认后不能撤销。' }}</div>
+              <div class="adjust-step-desc">{{ isWeightGainLoss ? '填写盘点后箱数、重量和原因，可单独调整或全部清零；不联动销售、出库和贷款。' : '可按行选择优先可售或优先占用；占用转移后仍占用。关联出库计划需先删除批次。核对分配后再确认。' }}</div>
             </div>
-            <el-button v-if="canSubmit" type="success" @click="submitHandle()">确认调整</el-button>
+            <el-button v-if="canSubmit" type="success" :loading="submitting" :disabled="submitting" @click="submitHandle()">确认调整</el-button>
           </div>
           <el-table ref="adjustTable" :data="adjustList" border stripe height="360" empty-text="请先查询勾选库存或上传识别单据后加入调整列表">
           <el-table-column type="index" label="序号" width="60" align="center" header-align="center"></el-table-column>
           <el-table-column prop="productCode" label="产品编码" width="110" align="center" header-align="center"></el-table-column>
           <el-table-column prop="productName" label="中文名称" min-width="150" show-overflow-tooltip></el-table-column>
+          <el-table-column v-if="!isWeightGainLoss" label="库存数量（箱 / KG）" width="265">
+            <template slot-scope="scope">
+              <div>可售：{{ scope.row.availableBoxes || 0 }}箱 / {{ scope.row.availableWeightKg || 0 }}KG</div>
+              <div style="color: #b76a00;">占用未出库：{{ occupiedQuantity(scope.row, 'Boxes') }}箱 / {{ occupiedQuantity(scope.row, 'WeightKg') }}KG</div>
+              <div style="font-weight: 600;">可调整：{{ adjustable(scope.row, 'Boxes') }}箱 / {{ adjustable(scope.row, 'WeightKg') }}KG</div>
+              <div v-if="Number(scope.row.blockedOccupiedBoxes) > 0 || Number(scope.row.blockedOccupiedWeightKg) > 0" style="color: #c45656;">含关联计划占用，受限部分需先删除批次</div>
+            </template>
+          </el-table-column>
           <el-table-column prop="productNameEn" label="英文名称" min-width="220" show-overflow-tooltip></el-table-column>
           <el-table-column prop="warehouseName" label="当前仓库" min-width="150" show-overflow-tooltip></el-table-column>
           <el-table-column prop="containerNo" label="柜号" min-width="130" show-overflow-tooltip></el-table-column>
@@ -604,11 +696,32 @@
           <el-table-column prop="availableBoxes" label="可售箱数" width="95" align="right" header-align="center"></el-table-column>
           <el-table-column prop="availableWeightKg" label="可售重量KG" width="115" align="right" header-align="center"></el-table-column>
           <el-table-column v-if="!isWeightGainLoss" prop="recognizedActualQty" label="识别箱数" width="95" align="right" header-align="center"></el-table-column>
+          <el-table-column v-if="!isWeightGainLoss" prop="ownershipName" label="货权" min-width="160" show-overflow-tooltip></el-table-column>
+          <el-table-column v-if="!isWeightGainLoss" label="占用箱数" width="115" align="right"><template slot-scope="scope">{{ occupiedQuantity(scope.row, 'Boxes') }}</template></el-table-column>
+          <el-table-column v-if="!isWeightGainLoss" label="占用重量KG" width="135" align="right"><template slot-scope="scope">{{ occupiedQuantity(scope.row, 'WeightKg') }}</template></el-table-column>
+          <el-table-column v-if="!isWeightGainLoss" prop="movableOccupiedBoxes" label="可转占用箱数" width="125" align="right"></el-table-column>
+          <el-table-column v-if="!isWeightGainLoss" prop="movableOccupiedWeightKg" label="可转占用重量KG" width="145" align="right"></el-table-column>
+          <el-table-column v-if="!isWeightGainLoss" label="关联计划受限 箱/KG" width="205"><template slot-scope="scope">{{ scope.row.blockedOccupiedBoxes || 0 }} / {{ scope.row.blockedOccupiedWeightKg || 0 }}<div v-if="Number(scope.row.blockedOccupiedBoxes) > 0 || Number(scope.row.blockedOccupiedWeightKg) > 0" style="color: #e6a23c;">需先删除出库批次</div></template></el-table-column>
+          <el-table-column v-if="!isWeightGainLoss" prop="adjustableBoxes" label="可调整箱数" width="115"></el-table-column>
+          <el-table-column v-if="!isWeightGainLoss" prop="adjustableWeightKg" label="可调整重量KG" width="135"></el-table-column>
+          <el-table-column v-if="!isWeightGainLoss" label="转移优先级" width="150"><template slot-scope="scope"><el-select v-model="scope.row.transferPriority" size="small"><el-option label="优先可售" value="AVAILABLE_FIRST"></el-option><el-option label="优先占用" value="OCCUPIED_FIRST"></el-option></el-select></template></el-table-column>
+          <el-table-column v-if="!isWeightGainLoss" label="本次分配预览" width="330"><template slot-scope="scope">{{ transferSplit(scope.row) }}</template></el-table-column>
           <el-table-column v-if="!isWeightGainLoss" prop="recognizedTotalWeightKg" label="识别重量KG" width="115" align="right" header-align="center"></el-table-column>
           <el-table-column v-if="!isWeightGainLoss" label="调整箱数" width="120" align="center" header-align="center">
             <template slot-scope="scope">
-              <el-input-number v-model="scope.row.transferBoxes" :min="0" :precision="0" :controls="false" size="small" style="width: 96px;"></el-input-number>
+              <el-input-number
+                v-model="scope.row.transferBoxes"
+                :min="0"
+                :precision="3"
+                :step="0.001"
+                :controls="false"
+                size="small"
+                style="width: 96px;">
+              </el-input-number>
             </template>
+          </el-table-column>
+          <el-table-column v-if="isFreshToFrozen" label="包装方式（必填）" width="155" align="center">
+            <template slot-scope="scope"><el-select v-model="scope.row.freshPackagingType" size="small" clearable placeholder="请选择"><el-option label="原箱" value="ORIGINAL"></el-option><el-option label="换箱" value="REPACK"></el-option></el-select></template>
           </el-table-column>
           <el-table-column v-if="!isWeightGainLoss" label="调整重量KG" width="130" align="center" header-align="center">
             <template slot-scope="scope">
@@ -617,10 +730,18 @@
           </el-table-column>
           <el-table-column v-if="isWeightGainLoss" label="盘点后重量KG" width="150" align="center" header-align="center">
             <template slot-scope="scope">
-              <el-input-number v-model="scope.row.adjustedWeightKg" :min="0.01" :precision="2" :controls="false" size="small" style="width: 125px;"></el-input-number>
+              <el-input-number v-model="scope.row.adjustedWeightKg" :min="0" :precision="6" :controls="false" size="small" style="width: 125px;"></el-input-number>
             </template>
           </el-table-column>
-          <el-table-column v-if="isWeightGainLoss" label="盘盈/盘亏" width="105" align="center" header-align="center">
+          <el-table-column v-if="isWeightGainLoss" label="盘点后箱数" width="140" align="center">
+            <template slot-scope="scope">
+              <el-input-number v-model="scope.row.adjustedBoxes" :min="0" :precision="3" :step="0.001" :controls="false" size="small" style="width: 115px;"></el-input-number>
+            </template>
+          </el-table-column>
+          <el-table-column v-if="isWeightGainLoss" label="差异箱数(+盈/-亏)" width="155" align="right">
+            <template slot-scope="scope">{{ (Number(scope.row.adjustedBoxes) - Number(scope.row.availableBoxes)).toFixed(3) }}</template>
+          </el-table-column>
+          <el-table-column v-if="isWeightGainLoss" label="重量盘盈/亏" width="105" align="center" header-align="center">
             <template slot-scope="scope">
               <el-tag :type="weightVarianceType(scope.row) === '盘盈' ? 'success' : (weightVarianceType(scope.row) === '盘亏' ? 'danger' : 'info')" size="small">
                 {{ weightVarianceType(scope.row) }}
@@ -663,6 +784,7 @@
           </el-table-column>
           <el-table-column label="操作" width="90" fixed="right" align="center" header-align="center">
             <template slot-scope="scope">
+              <el-button v-if="isFreshToFrozen" type="text" size="small" @click="splitAdjustRow(scope.$index)">拆分</el-button>
               <el-button type="text" class="adjust-remove-button" size="small" @click="removeAdjustRow(scope.$index)">移除</el-button>
             </template>
           </el-table-column>
@@ -673,6 +795,7 @@
   }
 
   const AdjustmentRecordPanel = {
+    components: { FreshPackagingDialog },
     name: 'AdjustmentRecordPanel',
     data () {
       return {
@@ -697,6 +820,8 @@
       this.getDataList()
     },
     methods: {
+      freshPackagingLabel,
+      supplementPackaging (row) { this.$refs.packaging.open(row.itemId) },
       recordParams () {
         return {
           adjustmentType: this.query.adjustmentType,
@@ -843,7 +968,10 @@
             <el-button v-if="isAuth('erp:inventory-adjustment:list')" type="success" :loading="exporting" :disabled="exporting" @click="exportRecords()">导出Excel</el-button>
           </el-form-item>
         </el-form>
+        <fresh-packaging-dialog ref="packaging" @saved="getDataList()"></fresh-packaging-dialog>
         <el-table :data="dataList" border stripe height="650" v-loading="loading">
+          <el-table-column label="包装方式" width="125"><template slot-scope="scope">{{ freshPackagingLabel(scope.row) }}</template></el-table-column>
+          <el-table-column label="包装补录" width="100" fixed="right"><template slot-scope="scope"><el-button v-if="scope.row.adjustmentType === 'FRESH_TO_FROZEN' && isAuth('erp:inventory-adjustment:save') && !isAuth('erp:data-scope:diao-readonly')" type="text" @click="supplementPackaging(scope.row)">补录包装</el-button></template></el-table-column>
           <el-table-column type="index" :index="rowIndex" label="序号" width="60" align="center" header-align="center"></el-table-column>
           <el-table-column prop="adjustmentNo" label="调整单号" min-width="160" show-overflow-tooltip></el-table-column>
           <el-table-column prop="adjustmentTypeName" label="调整类型" width="110" align="center" header-align="center">
@@ -862,6 +990,7 @@
           <el-table-column prop="productNameEn" label="英文名称" min-width="220" show-overflow-tooltip></el-table-column>
           <el-table-column prop="sourceWarehouseName" label="原仓库" min-width="150" show-overflow-tooltip></el-table-column>
           <el-table-column prop="targetWarehouseName" label="目标仓库" min-width="150" show-overflow-tooltip></el-table-column>
+          <el-table-column prop="confirmContractNo" label="确认函合同号" min-width="170" show-overflow-tooltip></el-table-column>
           <el-table-column prop="containerNo" label="柜号" min-width="130" show-overflow-tooltip></el-table-column>
           <el-table-column prop="factoryNo" label="厂号" width="100" align="center" header-align="center"></el-table-column>
           <el-table-column prop="sourceTemperatureZone" label="原温区" width="90" align="center" header-align="center"></el-table-column>
@@ -916,14 +1045,16 @@
     },
     data () {
       return {
-        activeTab: 'WAREHOUSE_TRANSFER',
+        activeTab: this.isAuth('erp:data-scope:diao-readonly') ? 'RECORDS' : 'WAREHOUSE_TRANSFER',
         warehouseList: []
       }
     },
     activated () {
+      if (this.dataScopeReadonly) this.activeTab = 'RECORDS'
       this.loadWarehouses()
     },
     methods: {
+      freshPackagingLabel,
       handleTabChange () {},
       currentPanel () {
         if (this.activeTab === 'FRESH_TO_FROZEN') return this.$refs.freshPanel

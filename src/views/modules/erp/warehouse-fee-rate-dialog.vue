@@ -161,15 +161,18 @@
             </el-form-item>
           </el-col>
           <el-col :span="12">
-            <el-form-item label="贴标费">
-              <div class="fee-unit-row">
+            <el-form-item label="外标费">
+              <div class="fee-unit-row fee-unit-row--fixed">
                 <el-input-number v-model="dataForm.labelingFee" :precision="2" :min="0" :controls="false"></el-input-number>
-                <el-select v-model="dataForm.labelingFeeUnit">
-                  <el-option label="元/吨" value="TON"></el-option>
-                  <el-option label="元/箱" value="BOX"></el-option>
-                  <el-option label="元/托" value="PALLET"></el-option>
-                  <el-option label="元/柜" value="CONTAINER"></el-option>
-                </el-select>
+                <span class="fee-fixed-unit">元/箱</span>
+              </div>
+            </el-form-item>
+          </el-col>
+          <el-col :span="12">
+            <el-form-item label="内标费">
+              <div class="fee-unit-row fee-unit-row--fixed">
+                <el-input-number v-model="dataForm.innerLabelingFee" :precision="2" :min="0" :controls="false"></el-input-number>
+                <span class="fee-fixed-unit">元/箱</span>
               </div>
             </el-form-item>
           </el-col>
@@ -333,8 +336,11 @@
       <el-table-column label="存货人变更" width="130" align="right" header-align="center">
         <template slot-scope="scope">{{ feeWithUnit(scope.row.ownerChangeFee, scope.row.ownerChangeFeeUnit) }}</template>
       </el-table-column>
-      <el-table-column label="贴标费" width="120" align="right" header-align="center">
+      <el-table-column label="外标费" width="120" align="right" header-align="center">
         <template slot-scope="scope">{{ feeWithUnit(scope.row.labelingFee, scope.row.labelingFeeUnit) }}</template>
+      </el-table-column>
+      <el-table-column label="内标费" width="120" align="right" header-align="center">
+        <template slot-scope="scope">{{ feeWithUnit(scope.row.innerLabelingFee, scope.row.innerLabelingFeeUnit) }}</template>
       </el-table-column>
       <el-table-column label="对掏费" width="120" align="right" header-align="center">
         <template slot-scope="scope">{{ feeWithUnit(scope.row.directTransferFee, scope.row.directTransferFeeUnit) }}</template>
@@ -399,6 +405,8 @@
     ownerChangeFeeUnit: 'CONTAINER',
     labelingFee: 0,
     labelingFeeUnit: 'BOX',
+    innerLabelingFee: 0,
+    innerLabelingFeeUnit: 'BOX',
     directTransferFee: 0,
     directTransferFeeUnit: 'CONTAINER',
     singleBoxWeighingFee: 0,
@@ -541,6 +549,8 @@
           if (!valid) {
             return
           }
+          this.dataForm.labelingFeeUnit = 'BOX'
+          this.dataForm.innerLabelingFeeUnit = 'BOX'
           this.saving = true
           this.$http({
             url: this.$http.adornUrl(`/erp/warehouse/rate/${this.dataForm.id ? 'update' : 'save'}`),
@@ -670,6 +680,16 @@
 
   .fee-unit-row .el-select {
     width: 92px;
+  }
+
+  .fee-fixed-unit {
+    width: 92px;
+    line-height: 40px;
+    color: #606266;
+    text-align: center;
+    background: #f5f7fa;
+    border: 1px solid #dcdfe6;
+    border-radius: 4px;
   }
 
   .color-fee-header {
