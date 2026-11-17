@@ -340,6 +340,7 @@
             </template>
           </el-table-column>
         </el-table>
+        <warehouse-item-counts v-if="visible && !readonly && !dataForm.coreLocked" ref="warehouseCounts" v-model="dataForm.warehouseBillingCounts" :rows="[dataForm]" :date="dataForm.actualInboundDate || ''" :disabled="saveLoading"></warehouse-item-counts>
       </el-form>
     </div>
 
@@ -467,7 +468,9 @@
 </template>
 
 <script>
+import WarehouseItemCounts from './warehouse-item-counts'
 export default {
+  components: { WarehouseItemCounts },
   data () {
     return {
       visible: false,
@@ -545,7 +548,8 @@ export default {
         coreLockMessage: '',
         fileList: [],
         expenseList: [],
-        itemList: []
+        itemList: [],
+        warehouseBillingCounts: []
       }
     },
     init (presaleOrderId, confirmId, readonly) {
@@ -1363,6 +1367,8 @@ export default {
         if (!valid) {
           return false
         }
+        if (this.$refs.warehouseCounts && !await this.$refs.warehouseCounts.validate()) return false
+        if (this.saveLoading || this.visible === false || this._isDestroyed) return false
         const itemList = this.dataForm.itemList || []
         const invalidProductRow = itemList.find(item => !item.productId || !String(item.productCode || '').trim())
         if (invalidProductRow) {

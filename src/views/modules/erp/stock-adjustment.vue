@@ -34,9 +34,11 @@
 
 <script>
   import FreshPackagingDialog from './fresh-packaging-dialog'
+  import WarehouseItemCounts from './warehouse-item-counts'
   import { freshPackagingLabel, validateFreshAdjustmentRows } from '@/utils/fresh-packaging'
 
   const AdjustmentPanel = {
+    components: { WarehouseItemCounts },
     name: 'AdjustmentPanel',
     props: {
       adjustmentType: {
@@ -62,6 +64,7 @@
         dataList: [],
         selectedRows: [],
         adjustList: [],
+        warehouseBillingCounts: [],
         containerOptions: [],
         recognizedFileList: [],
         defaultTargetWarehouseId: '',
@@ -385,6 +388,7 @@
         try {
           const makePayload = () => ({
             adjustmentType: this.adjustmentType,
+            warehouseBillingCounts: this.warehouseBillingCounts,
             businessDate: this.businessDate,
             fileList: this.recognizedFileList,
             itemList: this.adjustList.map(row => ({
@@ -408,6 +412,8 @@
             }))
           })
           if (!this.isWeightGainLoss) {
+            if (this.$refs.warehouseCounts && !await this.$refs.warehouseCounts.validate()) return
+            if (this._isDestroyed) return
             const version = () => ({ payload: makePayload(), sources: this.adjustList })
             const original = JSON.stringify(version())
             const { boxWeightRows, confirmBoxWeight } = await import('@/utils/box-weight-warning')
@@ -423,6 +429,7 @@
             this.recognizedFileList = []
             this.extendDays = ''
             this.adjustList = []
+            this.warehouseBillingCounts = []
             this.selectedRows = []
             this.dataList = []
           } else {
@@ -663,6 +670,7 @@
         </section>
 
         <section class="adjust-workflow-card adjust-list-card">
+          <warehouse-item-counts v-if="!isWeightGainLoss" ref="warehouseCounts" v-model="warehouseBillingCounts" :rows="adjustList" warehouse-field="targetWarehouseId" :date="businessDate || ''" :disabled="submitting"></warehouse-item-counts>
           <div class="adjust-section-heading adjust-list-heading">
             <div>
               <div class="adjust-step-title"><span class="adjust-step-number">{{ isWeightGainLoss ? 2 : 3 }}</span>待调整列表</div>

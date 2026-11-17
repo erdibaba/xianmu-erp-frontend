@@ -157,6 +157,7 @@
           <el-table-column label="二次融资进货价（必填）" width="190"><template slot-scope="scope"><el-input-number v-if="selectedRowMap[candidateRowKey(scope.row)]" v-model="scope.row.refinancingPurchasePrice" :min="0" :max="999999999999" :precision="6" :controls="false" size="small" style="width:160px" placeholder="元/KG" @change="syncRefinancingPrice(scope.row)"></el-input-number><span v-else>请先勾选库存</span></template></el-table-column>
           <el-table-column label="参考货值" width="130" align="right"><template slot-scope="scope">{{ missingPurchasePrice(scope.row) ? '无法计算' : money(rowReference(scope.row)) }}</template></el-table-column>
         </el-table>
+        <warehouse-item-counts v-if="createVisible" ref="warehouseCounts" v-model="financeForm.warehouseBillingCounts" :rows="selectedRows" :date="financeForm.paymentDate || ''" :disabled="submitLoading"></warehouse-item-counts>
         <spot-financing-attribution-editor
           v-if="createVisible && selectedRows.length"
           ref="newAttribution"
@@ -252,7 +253,7 @@
 
 <script>
 export default {
-  components: { SpotFinancingDepositEditor: () => import('./spot-financing-deposit-editor'), SpotFinancingPriceSupplement: () => import('./spot-financing-price-supplement'), SpotFinancingOwnershipSupplement: () => import('./spot-financing-ownership-supplement'), SpotFinancingAttributionEditor: () => import('./spot-financing-attribution-editor'), SpotFinancingRatioEditor: () => import('./spot-financing-ratio-editor') },
+  components: { WarehouseItemCounts: () => import('./warehouse-item-counts'), SpotFinancingDepositEditor: () => import('./spot-financing-deposit-editor'), SpotFinancingPriceSupplement: () => import('./spot-financing-price-supplement'), SpotFinancingOwnershipSupplement: () => import('./spot-financing-ownership-supplement'), SpotFinancingAttributionEditor: () => import('./spot-financing-attribution-editor'), SpotFinancingRatioEditor: () => import('./spot-financing-ratio-editor') },
   data () {
     return {
       queryForm: { keyword: '', status: '' },
@@ -622,6 +623,8 @@ export default {
         this.submitLoading = true
         let loading
         try {
+          if (this.$refs.warehouseCounts && !await this.$refs.warehouseCounts.validate()) return
+          if (this.createVisible === false || this._isDestroyed) return
           const makePayload = () => ({ ...this.financeForm, attributionList: this.$refs.newAttribution ? this.$refs.newAttribution.payload() : [], depositRatioList: this.isHengmaoFunder ? this.$refs.newRatios.payload() : [], depositVoucherList: this.financeForm.depositRequired === 1 ? this.$refs.newDeposit.payload() : [], contractList: this.contractAllocations.map(({ _manual, ...row }) => ({ ...row, allocatedPrincipal: Number(row.allocatedPrincipal) })), itemList: this.selectedRows.map(({ confirmAttributionManual, ...row }) => ({ ...row, financingBoxes: Number(row.financingBoxes), financingWeightKg: Number(row.financingWeightKg) })) })
           const version = () => ({ payload: makePayload(), confirms: this.selectedConfirmIds, sequence: this.candidateRequestSeq, visible: this.createVisible })
           const original = JSON.stringify(version())

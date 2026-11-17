@@ -262,6 +262,7 @@
         </el-table>
         <div class="partial-action-row"><span>已选择 {{ partialSelectedItems.length }} 条，共 {{ boxText(partialSelectionTotals.boxes) }} 箱 / {{ number6(partialSelectionTotals.weight) }} KG（含搜索隐藏的已选库存）</span><el-button type="primary" plain @click="calculatePartialRedemption">计算赎回费用</el-button></div>
 
+        <warehouse-item-counts v-if="partialRedemptionVisible && !partialHistoryOnly" ref="partialWarehouseCounts" v-model="partialRedemptionForm.warehouseBillingCounts" :rows="partialSelectedItems" :warehouse-id="partialRedemptionForm.targetWarehouseId" :date="partialRedemptionForm.settlementDate || ''" :disabled="partialSubmitLoading || partialRedemptionLoading"></warehouse-item-counts>
         <el-button type="text" :disabled="partialRedemptionLoading" @click="showPartialCalculation()">查看计算明细</el-button>
         <el-row :gutter="16" class="partial-summary">
           <el-col :span="4"><div>赎回箱数<strong>{{ boxText(partialSelectionTotals.boxes) }}</strong></div></el-col>
@@ -656,6 +657,7 @@
 </template>
 
 <script>
+import WarehouseItemCounts from './warehouse-item-counts'
 import { averageBilling, prepareSettlementBoxes, settlementBoxesError, zeroBoxPayment } from '@/utils/settlement-boxes'
 import { ruihexiangBasis, ruihexiangPrincipalFormula, ruihexiangExpectedFormula } from '@/utils/ruihexiang-billing'
 import { chaoyueBasis, chaoyueRules, chaoyueSummary, chaoyueRows, chaoyuePrincipalNotice, contractPrincipalTotal, contractPrincipalError, contractPrincipalSignature } from '@/utils/chaoyue-billing'
@@ -750,7 +752,7 @@ const emptyPartialRedemption = loanId => ({
 })
 
 export default {
-  components: { PartialCalculationDialog, VoucherBankSelect, BillingLineSelect, ChaoyueContractPrincipals, PrincipalTailDialog: () => import('./principal-tail-dialog.vue') },
+  components: { WarehouseItemCounts, PartialCalculationDialog, VoucherBankSelect, BillingLineSelect, ChaoyueContractPrincipals, PrincipalTailDialog: () => import('./principal-tail-dialog.vue') },
   data () {
     return {
       queryForm: { keyword: '', status: '', dueStatus: '' },
@@ -1506,9 +1508,11 @@ export default {
         URL.revokeObjectURL(url)
       }).catch(() => this.$message.error('部分赎回凭证下载失败')).finally(() => loading.close())
     },
-    savePartialRedemptionDraft () {
+    async savePartialRedemptionDraft () {
       if (this.partialSubmitLoading || this.partialRedemptionLoading) return
       if (!this.validatePartialRedemption(false)) return
+      if (this.$refs && this.$refs.partialWarehouseCounts && !await this.$refs.partialWarehouseCounts.validate()) return
+      if (this.partialSubmitLoading || this.partialRedemptionLoading || this.partialRedemptionVisible === false || this._isDestroyed) return
       this.partialSubmitLoading = true
       const loading = this.$loading({ lock: true, text: '正在保存部分赎回草稿...' })
       this.calculatePartialRedemption().then(success => {
@@ -1535,6 +1539,8 @@ export default {
     async confirmPartialRedemption () {
       if (this.partialSubmitLoading || this.partialRedemptionLoading) return
       if (!this.validatePartialRedemption(true)) return
+      if (this.$refs && this.$refs.partialWarehouseCounts && !await this.$refs.partialWarehouseCounts.validate()) return
+      if (this.partialSubmitLoading || this.partialRedemptionLoading || this.partialRedemptionVisible === false || this._isDestroyed) return
       this.partialSubmitLoading = true
       let loading = this.$loading({ lock: true, text: '正在核对部分赎回费用...' })
       try {

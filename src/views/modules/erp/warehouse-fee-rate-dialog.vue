@@ -46,6 +46,7 @@
         </el-row>
       </section>
 
+      <warehouse-item-fee-editor ref="itemFees" :rate="dataForm"></warehouse-item-fee-editor>
       <section class="fee-section fee-section--storage">
         <div class="fee-section__header">
           <span class="fee-section__index">02</span>
@@ -57,12 +58,12 @@
         <el-row :gutter="14">
           <el-col :span="8">
             <el-form-item label="仓储冷冻费(元/吨)" prop="frozenStorageFee">
-              <el-input-number v-model="dataForm.frozenStorageFee" :precision="2" :min="0" :controls="false" style="width: 100%;"></el-input-number>
+              <el-input-number v-model="dataForm.frozenStorageFee" :disabled="dataForm.frozenStorageMode === 'ITEM_COUNT'" :precision="2" :min="0" :controls="false" style="width: 100%;"></el-input-number>
             </el-form-item>
           </el-col>
           <el-col :span="8">
             <el-form-item label="仓储冷藏费(元/吨)" prop="chilledStorageFee">
-              <el-input-number v-model="dataForm.chilledStorageFee" :precision="2" :min="0" :controls="false" style="width: 100%;"></el-input-number>
+              <el-input-number v-model="dataForm.chilledStorageFee" :disabled="dataForm.chilledStorageMode === 'ITEM_COUNT'" :precision="2" :min="0" :controls="false" style="width: 100%;"></el-input-number>
             </el-form-item>
           </el-col>
           <el-col :span="8">
@@ -148,7 +149,7 @@
             </el-form-item>
           </el-col>
           <el-col :span="12">
-            <el-form-item label="分拣费">
+            <el-form-item v-if="dataForm.colorFeeMode !== 'ITEM_COUNT'" label="分拣费">
               <div class="fee-unit-row">
                 <el-input-number v-model="dataForm.sortingFee" :precision="2" :min="0" :controls="false"></el-input-number>
                 <el-select v-model="dataForm.sortingFeeUnit">
@@ -243,7 +244,7 @@
           </el-col>
         </el-row>
 
-        <div class="color-fee-panel">
+        <div v-if="dataForm.colorFeeMode !== 'ITEM_COUNT'" class="color-fee-panel">
           <div class="color-fee-header">
             <div>
               <div class="color-fee-title">分色费阶梯</div>
@@ -309,10 +310,10 @@
       </el-row>
     </el-form>
 
-    <el-table :data="dataList" border stripe v-loading="dataListLoading" height="380">
+    <el-table :data="dataList" border stripe v-loading="dataListLoading" max-height="620">
       <el-table-column prop="effectiveDate" label="生效日期" width="120" align="center" header-align="center"></el-table-column>
-      <el-table-column prop="frozenStorageFee" label="仓储冷冻费(元/吨)" width="150" align="right" header-align="center"></el-table-column>
-      <el-table-column prop="chilledStorageFee" label="仓储冷藏费(元/吨)" width="150" align="right" header-align="center"></el-table-column>
+      <el-table-column label="仓储冷冻费(元/吨/天)" min-width="200"><template slot-scope="scope">{{ itemFeeSummary(scope.row, 'FROZEN_STORAGE', 'frozenStorageMode', scope.row.frozenStorageFee) }}</template></el-table-column>
+      <el-table-column label="仓储冷藏费(元/吨/天)" min-width="200"><template slot-scope="scope">{{ itemFeeSummary(scope.row, 'CHILLED_STORAGE', 'chilledStorageMode', scope.row.chilledStorageFee) }}</template></el-table-column>
       <el-table-column prop="frozenColdFee" label="冷链冷冻装卸费(元/吨)" width="180" align="right" header-align="center"></el-table-column>
       <el-table-column prop="chilledColdFee" label="冷链冷藏装卸费(元/吨)" width="180" align="right" header-align="center"></el-table-column>
       <el-table-column prop="secondaryFrozenStorageFee" label="二批冷冻库费(元/吨/天)" width="180" align="right" header-align="center"></el-table-column>
@@ -328,7 +329,7 @@
         <template slot-scope="scope">{{ feeWithUnit(scope.row.wrappingFee, scope.row.wrappingFeeUnit) }}</template>
       </el-table-column>
       <el-table-column label="分拣费" width="120" align="right" header-align="center">
-        <template slot-scope="scope">{{ feeWithUnit(scope.row.sortingFee, scope.row.sortingFeeUnit) }}</template>
+        <template slot-scope="scope">{{ scope.row.colorFeeMode === 'ITEM_COUNT' ? '与分色费同项，不叠加' : feeWithUnit(scope.row.sortingFee, scope.row.sortingFeeUnit) }}</template>
       </el-table-column>
       <el-table-column label="重复上下架" width="130" align="right" header-align="center">
         <template slot-scope="scope">{{ feeWithUnit(scope.row.repeatedHandlingFee, scope.row.repeatedHandlingFeeUnit) }}</template>
@@ -358,7 +359,7 @@
         <template slot-scope="scope">{{ feeWithUnit(scope.row.photoFee, scope.row.photoFeeUnit) }}</template>
       </el-table-column>
       <el-table-column label="分色费阶梯" min-width="220" show-overflow-tooltip>
-        <template slot-scope="scope">{{ colorFeeSummary(scope.row.colorFeeTierList) }}</template>
+        <template slot-scope="scope">{{ scope.row.colorFeeMode === 'ITEM_COUNT' ? itemFeeSummary(scope.row, 'COLOR', 'colorFeeMode', '') : colorFeeSummary(scope.row.colorFeeTierList) }}</template>
       </el-table-column>
       <el-table-column label="状态" width="80" align="center" header-align="center">
         <template slot-scope="scope">
@@ -382,12 +383,17 @@
 </template>
 
 <script>
+  import WarehouseItemFeeEditor from './warehouse-item-fee-editor'
   const defaultForm = () => ({
     id: 0,
     warehouseId: 0,
     effectiveDate: '',
     frozenStorageFee: 0,
     chilledStorageFee: 0,
+    frozenStorageMode: 'LEGACY',
+    chilledStorageMode: 'LEGACY',
+    colorFeeMode: 'LEGACY',
+    itemFeeTierList: [],
     frozenColdFee: 0,
     chilledColdFee: 0,
     secondaryFrozenStorageFee: 0,
@@ -423,6 +429,7 @@
   })
 
   export default {
+    components: { WarehouseItemFeeEditor },
     data () {
       return {
         visible: false,
@@ -466,6 +473,10 @@
       }
     },
     methods: {
+      itemFeeSummary (rate, type, field, legacy) {
+        if (rate[field] !== 'ITEM_COUNT') return legacy
+        return '按品数：' + (rate.itemFeeTierList || []).filter(row => row.feeType === type).map(row => `${row.rangeStart}至${row.rangeEnd === null ? '无上限' : row.rangeEnd}品 ${row.feeAmount}元`).join('；')
+      },
       init (warehouse) {
         this.visible = true
         this.warehouse = Object.assign({}, warehouse || {})
@@ -545,6 +556,8 @@
         this.dataForm.colorFeeTierList.splice(index, 1)
       },
       submitHandle () {
+        const itemFeeError = this.$refs.itemFees.validate()
+        if (itemFeeError) { this.$message.error(itemFeeError); return }
         this.$refs.dataForm.validate((valid) => {
           if (!valid) {
             return
@@ -555,7 +568,7 @@
           this.$http({
             url: this.$http.adornUrl(`/erp/warehouse/rate/${this.dataForm.id ? 'update' : 'save'}`),
             method: 'post',
-            data: this.$http.adornData(this.dataForm)
+            data: this.$http.adornData(Object.assign({}, this.dataForm, { itemFeeTierList: this.$refs.itemFees.payload() }))
           }).then(({data}) => {
             if (data && data.code === 0) {
               this.$message.success('保存成功')
