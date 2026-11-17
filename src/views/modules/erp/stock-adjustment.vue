@@ -808,6 +808,7 @@
     data () {
       return {
         query: {
+          adjustmentNo: '',
           adjustmentType: '',
           keyword: '',
           warehouseName: '',
@@ -832,6 +833,7 @@
       supplementPackaging (row) { this.$refs.packaging.open(row.itemId) },
       recordParams () {
         return {
+          adjustmentNo: (this.query.adjustmentNo || '').trim(),
           adjustmentType: this.query.adjustmentType,
           keyword: this.query.keyword,
           warehouseName: this.query.warehouseName,
@@ -917,6 +919,7 @@
       },
       resetQuery () {
         this.query = {
+          adjustmentNo: '',
           adjustmentType: '',
           keyword: '',
           warehouseName: '',
@@ -940,6 +943,9 @@
     template: `
       <div class="adjust-record-panel">
         <el-form :inline="true" :model="query" size="small" class="adjust-record-query">
+          <el-form-item>
+            <el-input v-model="query.adjustmentNo" placeholder="调整单号（模糊查询）" clearable @keyup.enter.native="searchHandle()"></el-input>
+          </el-form-item>
           <el-form-item>
             <el-select v-model="query.adjustmentType" clearable placeholder="调整类型" style="width: 150px;">
               <el-option label="转仓库" value="WAREHOUSE_TRANSFER"></el-option>
