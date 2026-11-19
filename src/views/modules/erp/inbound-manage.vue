@@ -18,6 +18,8 @@
       </el-form-item>
       <el-form-item>
         <el-button type="primary" @click="getDataList()">查询</el-button>
+        <el-button v-if="isAuth('erp:tradeorder:update') && !dataScopeReadonly"
+                   @click="$refs.countSupplement.open()">补录计费品数</el-button>
       </el-form-item>
       <el-form-item v-if="isAuth('erp:tradeorder:export')">
         <el-button type="success" icon="el-icon-download" :loading="exportLoading" @click="exportProducts">导出入库产品明细</el-button>
@@ -75,6 +77,9 @@
       layout="total, sizes, prev, pager, next, jumper">
     </el-pagination>
 
+    <warehouse-count-supplement-dialog v-if="isAuth('erp:tradeorder:update') && !dataScopeReadonly"
+                                       ref="countSupplement"></warehouse-count-supplement-dialog>
+
     <inbound-order-dialog
       v-if="dialogVisible"
       ref="dialog"
@@ -95,11 +100,13 @@
 <script>
 import InboundOrderDialog from './inbound-order-dialog'
 import InboundUploadDialog from './inbound-upload-dialog'
+import WarehouseCountSupplementDialog from './warehouse-count-supplement-dialog'
 
 export default {
   components: {
     InboundOrderDialog,
-    InboundUploadDialog
+    InboundUploadDialog,
+    WarehouseCountSupplementDialog
   },
   data () {
     return {

@@ -35,6 +35,7 @@
 <script>
   import FreshPackagingDialog from './fresh-packaging-dialog'
   import WarehouseItemCounts from './warehouse-item-counts'
+  import WarehouseCountSupplementDialog from './warehouse-count-supplement-dialog'
   import { freshPackagingLabel, validateFreshAdjustmentRows } from '@/utils/fresh-packaging'
 
   const AdjustmentPanel = {
@@ -803,7 +804,7 @@
   }
 
   const AdjustmentRecordPanel = {
-    components: { FreshPackagingDialog },
+    components: { FreshPackagingDialog, WarehouseCountSupplementDialog },
     name: 'AdjustmentRecordPanel',
     data () {
       return {
@@ -979,9 +980,12 @@
           <el-form-item>
             <el-button type="primary" @click="searchHandle()">查询</el-button>
             <el-button @click="resetQuery()">重置</el-button>
+            <el-button v-if="isAuth('erp:inventory-adjustment:save') && !dataScopeReadonly" @click="$refs.countSupplement.open()">补录计费品数</el-button>
             <el-button v-if="isAuth('erp:inventory-adjustment:list')" type="success" :loading="exporting" :disabled="exporting" @click="exportRecords()">导出Excel</el-button>
           </el-form-item>
         </el-form>
+        <warehouse-count-supplement-dialog v-if="isAuth('erp:inventory-adjustment:save') && !dataScopeReadonly"
+                                           ref="countSupplement" adjustment></warehouse-count-supplement-dialog>
         <fresh-packaging-dialog ref="packaging" @saved="getDataList()"></fresh-packaging-dialog>
         <el-table :data="dataList" border stripe height="650" v-loading="loading">
           <el-table-column label="包装方式" width="125"><template slot-scope="scope">{{ freshPackagingLabel(scope.row) }}</template></el-table-column>
