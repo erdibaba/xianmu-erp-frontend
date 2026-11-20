@@ -61,6 +61,7 @@
                 <h4>{{ group.name }} <small>{{ group.batches.length }} 个批次 · {{ weight(group.weight) }} KG</small></h4>
                 <el-table :data="group.batches" border stripe height="470" size="small">
                   <el-table-column prop="batchNo" label="出库批次" min-width="140"></el-table-column>
+                  <el-table-column prop="secondaryPartnerName" label="二批商" min-width="180" show-overflow-tooltip><template slot-scope="s">{{ (s.row.secondaryPartnerName || '').trim() || '—' }}</template></el-table-column>
                   <el-table-column prop="saleOrderNo" label="销售单号" min-width="160"></el-table-column>
                   <el-table-column prop="saleContractNo" label="销售合同号" min-width="160"></el-table-column>
                   <el-table-column prop="outboundDate" label="出库日期" width="115"></el-table-column>

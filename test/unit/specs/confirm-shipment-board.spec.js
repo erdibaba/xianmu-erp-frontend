@@ -1,4 +1,6 @@
 import Board from '@/views/modules/erp/confirm-shipment-board.vue'
+import fs from 'fs'
+import path from 'path'
 
 const deferred = () => {
   let finish
@@ -16,6 +18,10 @@ const vm = () => {
 }
 
 describe('confirmation shipment board', () => {
+  it('shows the sales order customer immediately after the outbound batch number', () => {
+    const template = fs.readFileSync(path.resolve(__dirname, '../../../src/views/modules/erp/confirm-shipment-board.vue'), 'utf8')
+    expect(template).toMatch(/prop="batchNo" label="出库批次"[^\n]*\n\s*<el-table-column prop="secondaryPartnerName" label="二批商"/)
+  })
   it('does not turn unknown profit or weight into zero', () => {
     expect(Board.methods.money(null)).toBe('待核算')
     expect(Board.methods.weight(null)).toBe('待核对')
