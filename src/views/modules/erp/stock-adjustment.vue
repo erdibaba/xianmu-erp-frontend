@@ -985,7 +985,7 @@
           </el-form-item>
         </el-form>
         <warehouse-count-supplement-dialog v-if="isAuth('erp:inventory-adjustment:save') && !dataScopeReadonly"
-                                           ref="countSupplement" adjustment></warehouse-count-supplement-dialog>
+                                           ref="countSupplement" adjustment @saved="getDataList()"></warehouse-count-supplement-dialog>
         <fresh-packaging-dialog ref="packaging" @saved="getDataList()"></fresh-packaging-dialog>
         <el-table :data="dataList" border stripe height="650" v-loading="loading">
           <el-table-column label="包装方式" width="125"><template slot-scope="scope">{{ freshPackagingLabel(scope.row) }}</template></el-table-column>
@@ -1010,6 +1010,7 @@
           <el-table-column prop="targetWarehouseName" label="目标仓库" min-width="150" show-overflow-tooltip></el-table-column>
           <el-table-column prop="confirmContractNo" label="确认函合同号" min-width="170" show-overflow-tooltip></el-table-column>
           <el-table-column prop="containerNo" label="柜号" min-width="130" show-overflow-tooltip></el-table-column>
+          <el-table-column prop="warehouseBillingItemCount" label="本次计费品数" width="112" align="right" header-align="center"></el-table-column>
           <el-table-column prop="factoryNo" label="厂号" width="100" align="center" header-align="center"></el-table-column>
           <el-table-column prop="sourceTemperatureZone" label="原温区" width="90" align="center" header-align="center"></el-table-column>
           <el-table-column prop="targetTemperatureZone" label="目标温区" width="90" align="center" header-align="center"></el-table-column>

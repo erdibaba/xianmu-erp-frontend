@@ -126,6 +126,11 @@
         </el-row>
 
         <el-row :gutter="20">
+          <el-col v-if="readonly" :span="8">
+            <el-form-item label="计费品数">
+              <el-input :value="inboundBillingItemCount" disabled></el-input>
+            </el-form-item>
+          </el-col>
           <el-col v-if="false" :span="8">
             <el-form-item label="电话">
               <el-input v-model="dataForm.driverPhone" disabled></el-input>
@@ -510,6 +515,17 @@ export default {
         damageWeightKg: [{ required: true, message: '请输入报损重量', trigger: 'change' }],
         damageReason: [{ max: 200, message: '报损原因最多200字', trigger: 'blur' }]
       }
+    }
+  },
+  computed: {
+    inboundBillingItemCount () {
+      const { warehouseId, containerNo, warehouseBillingCounts } = this.dataForm
+      if (!warehouseId || !containerNo) return ''
+      const container = String(containerNo).trim().toUpperCase()
+      const count = (warehouseBillingCounts || []).find(row =>
+        String(row.warehouseId) === String(warehouseId) &&
+        String(row.containerNo || '').trim().toUpperCase() === container)
+      return count ? count.itemCount : ''
     }
   },
   mounted () {
