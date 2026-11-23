@@ -696,14 +696,6 @@
           <div class="tab-pane-content">
             <div class="tab-tools">
               <el-button
-                v-if="dataForm.id && dataForm.customsInfo && dataForm.customsInfo.filePath"
-                type="text"
-                @click="previewFile(`/erp/presale/download/customs-file/${dataForm.confirmInfo.id}`)">预览报关单原件</el-button>
-              <el-button
-                v-if="dataForm.id && dataForm.customsInfo && dataForm.customsInfo.filePath"
-                type="text"
-                @click="downloadFile(`/erp/presale/download/customs-file/${dataForm.confirmInfo.id}`)">下载报关单原件</el-button>
-              <el-button
                 v-if="dataForm.id"
                 type="text"
                 @click="reuploadAttachment('customs')">重新上传报关单</el-button>
@@ -711,42 +703,31 @@
             <el-empty v-if="!hasCustomsData" description="暂未上传报关单"></el-empty>
             <div v-else class="tab-pane-content-body">
               <div class="tab-scroll-area">
-                <el-form :model="dataForm.customsInfo" label-width="120px">
-                  <el-row :gutter="20">
-                    <el-col :span="12">
-                      <el-form-item label="文件名称">
-                        <el-input :value="dataForm.customsInfo.fileName" :disabled="true"></el-input>
-                      </el-form-item>
-                    </el-col>
-                    <el-col :span="12">
-                      <el-form-item label="上传时间">
-                        <el-input :value="formatDateTime(dataForm.customsInfo.updateTime || dataForm.customsInfo.createTime)" :disabled="true"></el-input>
-                      </el-form-item>
-                    </el-col>
-                    <el-col :span="12">
-                      <el-form-item label="识别毛重(KG)">
-                        <el-input :value="dataForm.customsInfo.recognizedGrossWeight || ''" :disabled="true"></el-input>
-                      </el-form-item>
-                    </el-col>
-                    <el-col :span="12">
-                      <el-form-item label="确认毛重(KG)">
-                        <el-input-number
-                          v-model="dataForm.customsInfo.confirmedGrossWeight"
-                          :precision="3"
-                          :min="0"
-                          :controls="false"
-                          :disabled="readonly"
-                          style="width: 100%;">
-                        </el-input-number>
-                      </el-form-item>
-                    </el-col>
-                    <el-col :span="24">
-                      <el-form-item label="归档路径">
-                        <el-input :value="dataForm.customsInfo.filePath" :disabled="true"></el-input>
-                      </el-form-item>
-                    </el-col>
-                  </el-row>
+                <el-form :model="dataForm.customsInfo" label-width="130px" inline>
+                  <el-form-item label="识别总毛重(KG)">
+                    <el-input :value="dataForm.customsInfo.recognizedGrossWeight" disabled></el-input>
+                  </el-form-item>
+                  <el-form-item label="确认总毛重(KG)">
+                    <el-input-number v-model="dataForm.customsInfo.confirmedGrossWeight" :precision="3"
+                      :min="0" :controls="false" :disabled="readonly"></el-input-number>
+                  </el-form-item>
                 </el-form>
+                <el-table :data="dataForm.customsList" border max-height="450" size="small">
+                  <el-table-column type="index" label="序号" width="60" align="center"></el-table-column>
+                  <el-table-column prop="fileName" label="文件名称" min-width="220" show-overflow-tooltip></el-table-column>
+                  <el-table-column label="上传时间" width="180">
+                    <template slot-scope="scope">{{ formatDateTime(scope.row.createTime || scope.row.updateTime) }}</template>
+                  </el-table-column>
+                  <el-table-column prop="recognizedGrossWeight" label="识别毛重(KG)" width="145" align="right"></el-table-column>
+                  <el-table-column label="操作" width="145" align="center" fixed="right">
+                    <template slot-scope="scope">
+                      <el-button type="text" size="small"
+                        @click="previewFile(`/erp/presale/download/attachment/${scope.row.id}`)">预览</el-button>
+                      <el-button type="text" size="small"
+                        @click="downloadFile(`/erp/presale/download/attachment/${scope.row.id}`)">下载</el-button>
+                    </template>
+                  </el-table-column>
+                </el-table>
               </div>
             </div>
           </div>
@@ -1073,6 +1054,7 @@ function defaultForm () {
     confirmList: [],
     packingInfo: defaultPackingInfo(),
     customsInfo: defaultAttachmentInfo(),
+    customsList: [],
     quarantineInfo: defaultAttachmentInfo(),
     quarantineList: []
   }
@@ -1591,6 +1573,7 @@ export default {
       })
       result.packingInfo = Object.assign(defaultPackingInfo(), form.packingInfo || {})
       result.customsInfo = Object.assign(defaultAttachmentInfo(), form.customsInfo || {})
+      result.customsList = form.customsList || (result.customsInfo.filePath ? [result.customsInfo] : [])
       result.quarantineInfo = Object.assign(defaultAttachmentInfo(), form.quarantineInfo || {})
       result.quarantineList = (form.quarantineList || (form.quarantineInfo && form.quarantineInfo.filePath ? [form.quarantineInfo] : [])).map(item => Object.assign(defaultAttachmentInfo(), item))
       result.packingInfo.itemList = ((form.packingInfo || {}).itemList || []).map(item => {
@@ -2343,6 +2326,7 @@ export default {
       }
       const url = this.dataForm.id ? '/erp/presale/update' : '/erp/presale/save'
       const payload = JSON.parse(JSON.stringify(this.dataForm))
+      delete payload.customsList
       payload.orderDate = normalizeDateTimeForSubmit(this.dataForm.orderDate || payload.orderDate)
       if (!this.validateEstimateRequired(payload)) {
         return
