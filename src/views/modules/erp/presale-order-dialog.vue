@@ -277,7 +277,7 @@
         </el-tab-pane>
 
         <el-tab-pane v-if="!onlyEstimate" label="客户订单确认函" name="confirm">
-          <div class="tab-pane-content">
+          <div class="tab-pane-content confirm-pane">
             <div class="tab-tools">
               <el-button
                 v-if="dataForm.id && dataForm.confirmInfo && dataForm.confirmInfo.filePath"
@@ -396,8 +396,7 @@
                   class="confirm-item-table"
                   :data="dataForm.confirmInfo.itemList"
                   border
-                  size="mini"
-                  height="100%">
+                  size="mini">
               <el-table-column label="#" width="50" align="center">
                 <template slot-scope="scope">{{ scope.$index + 1 }}</template>
               </el-table-column>
@@ -2378,10 +2377,23 @@ export default {
 
 <style>
 .presale-order-dialog-modal {
+  display: flex;
+  flex-direction: column;
+  max-width: calc(100% - 24px);
+  max-height: calc(96vh - 8px);
   margin-bottom: 0;
 }
 
+.presale-order-dialog-modal .el-dialog__header,
+.presale-order-dialog-modal .el-dialog__footer {
+  flex: 0 0 auto;
+}
+
 .presale-order-dialog-modal .el-dialog__body {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
   padding: 16px 20px 0;
 }
 </style>
@@ -2389,15 +2401,27 @@ export default {
 <style scoped>
 .presale-order-dialog {
   height: 78vh;
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
   overflow: hidden;
 }
 
 .presale-order-dialog /deep/ .presale-order-tabs {
-  height: 100%;
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.presale-order-dialog /deep/ .presale-order-tabs > .el-tabs__header {
+  flex: 0 0 auto;
 }
 
 .presale-order-dialog /deep/ .el-tabs__content {
-  height: calc(100% - 55px);
+  flex: 1 1 auto;
+  min-height: 0;
   overflow: hidden;
 }
 
@@ -2422,12 +2446,28 @@ export default {
   overflow-y: auto;
 }
 
+.confirm-pane {
+  display: block;
+}
+
+.confirm-pane .tab-pane-content-body {
+  display: block;
+  height: auto;
+  overflow: visible;
+}
+
+.confirm-pane .tab-scroll-area {
+  max-height: none;
+  overflow: visible;
+}
+
 .tab-tools {
   margin-bottom: 10px;
   flex: 0 0 auto;
 }
 
 .core-lock-alert {
+  flex: 0 0 auto;
   margin-bottom: 12px;
 }
 
@@ -2540,44 +2580,19 @@ export default {
 }
 
 .confirm-summary {
-  position: absolute;
-  top: -34px;
-  right: 0;
-  z-index: 2;
   display: flex;
-  flex-direction: column;
-  align-items: flex-end;
+  flex-wrap: wrap;
   justify-content: flex-end;
-  pointer-events: none;
-}
-
-.confirm-table-wrap {
-  position: relative;
-  flex: 1 1 auto;
-  min-height: 260px;
-  display: flex;
-  flex-direction: column;
-  padding-top: 12px;
-}
-
-.confirm-table-wrap /deep/ .confirm-item-table {
-  flex: 1 1 auto;
+  gap: 4px 16px;
+  margin-bottom: 8px;
 }
 
 .confirm-summary-line {
-  font-size: 13px;
-  width: 300px;
-  text-align: left;
-  display: block;
-  
   font-size: 12px;
   color: #f56c6c;
 }
 
 .confirm-warning {
-  display: block;
-  width: 300px;
-  text-align: left;
   color: #606266;
   font-weight: 700;
 }
