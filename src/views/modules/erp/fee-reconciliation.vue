@@ -24,6 +24,9 @@
           <el-button v-if="isAuth('erp:fee-reconciliation:profit-export')" :loading="exportLoading" @click="exportProfitReport">导出批次盈亏报告</el-button>
         </el-tooltip>
       </el-form-item>
+      <el-form-item v-if="isAuth('erp:funderloan:list') && isAuth('erp:fee-reconciliation:profit-export')">
+        <pending-reconciliation-export></pending-reconciliation-export>
+      </el-form-item>
     </el-form>
 
     <el-table :data="dataList" border stripe v-loading="dataListLoading">
@@ -270,6 +273,7 @@ import { averageBilling, prepareSettlementBoxes, settlementBoxesError, zeroBoxPa
 import VoucherBankSelect from '@/components/voucher-bank-select'
 import BillingLineSelect from '@/components/billing-line-select'
 import ChaoyueContractPrincipals from '@/components/chaoyue-contract-principals'
+import PendingReconciliationExport from './pending-reconciliation-export'
 import { billingLineError, billingFormula } from '@/utils/original-line-billing'
 import { secondaryRule, secondarySnapshot, secondaryAllocation } from '@/utils/secondary-settlement'
 import { prepareShoufaPrice, shoufaPriceHasValue } from '@/utils/shoufa-redemption-price'
@@ -338,7 +342,7 @@ const emptyPaymentVoucherForm = () => ({
 })
 
 export default {
-  components: { VoucherBankSelect, BillingLineSelect, ChaoyueContractPrincipals, SecondaryCalculation: () => import('./secondary-calculation') },
+  components: { VoucherBankSelect, BillingLineSelect, ChaoyueContractPrincipals, PendingReconciliationExport, SecondaryCalculation: () => import('./secondary-calculation') },
   data () {
     return {
       queryForm: { keyword: '', workflowStatus: '', outboundDateRange: [] },
