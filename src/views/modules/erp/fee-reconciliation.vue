@@ -19,13 +19,8 @@
       </el-form-item>
       <el-form-item><el-button type="primary" @click="searchHandle">查询</el-button></el-form-item>
       <el-form-item><el-button @click="resetQuery">重置</el-button></el-form-item>
-      <el-form-item>
-        <el-tooltip content="按查询条件导出所有出库批次，包含内部货权；内部货权盈亏为商品毛利。导出全部货权时请清空对账状态筛选。" placement="bottom">
-          <el-button v-if="isAuth('erp:fee-reconciliation:profit-export')" :loading="exportLoading" @click="exportProfitReport">导出批次盈亏报告</el-button>
-        </el-tooltip>
-      </el-form-item>
       <el-form-item v-if="isAuth('erp:funderloan:list') && isAuth('erp:fee-reconciliation:profit-export')">
-        <pending-reconciliation-export></pending-reconciliation-export>
+        <reconciliation-export-jobs :filters="buildQueryParams()"></reconciliation-export-jobs>
       </el-form-item>
     </el-form>
 
@@ -273,7 +268,7 @@ import { averageBilling, prepareSettlementBoxes, settlementBoxesError, zeroBoxPa
 import VoucherBankSelect from '@/components/voucher-bank-select'
 import BillingLineSelect from '@/components/billing-line-select'
 import ChaoyueContractPrincipals from '@/components/chaoyue-contract-principals'
-import PendingReconciliationExport from './pending-reconciliation-export'
+import ReconciliationExportJobs from './reconciliation-export-jobs'
 import { billingLineError, billingFormula } from '@/utils/original-line-billing'
 import { secondaryRule, secondarySnapshot, secondaryAllocation } from '@/utils/secondary-settlement'
 import { prepareShoufaPrice, shoufaPriceHasValue } from '@/utils/shoufa-redemption-price'
@@ -342,13 +337,12 @@ const emptyPaymentVoucherForm = () => ({
 })
 
 export default {
-  components: { VoucherBankSelect, BillingLineSelect, ChaoyueContractPrincipals, PendingReconciliationExport, SecondaryCalculation: () => import('./secondary-calculation') },
+  components: { VoucherBankSelect, BillingLineSelect, ChaoyueContractPrincipals, ReconciliationExportJobs, SecondaryCalculation: () => import('./secondary-calculation') },
   data () {
     return {
       queryForm: { keyword: '', workflowStatus: '', outboundDateRange: [] },
       dataList: [],
       dataListLoading: false,
-      exportLoading: false,
       pageIndex: 1,
       pageSize: 20,
       totalCount: 0,
@@ -639,24 +633,6 @@ export default {
       this.queryForm = { keyword: '', workflowStatus: '', outboundDateRange: [] }
       this.pageIndex = 1
       this.getDataList()
-    },
-    exportProfitReport () {
-      this.exportLoading = true
-      this.$http({
-        url: this.$http.adornUrl('/erp/funder-finance/fee-reconciliation/profit/export'),
-        method: 'get',
-        params: this.$http.adornParams(this.buildQueryParams()),
-        responseType: 'blob'
-      }).then(response => {
-        const blob = new Blob([response.data], { type: response.headers['content-type'] || 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })
-        const link = document.createElement('a')
-        link.href = URL.createObjectURL(blob)
-        link.download = '出库批次盈亏报告.xlsx'
-        link.click()
-        URL.revokeObjectURL(link.href)
-      }).catch(() => this.$message.error('导出批次盈亏报告失败，请检查后端服务')).finally(() => {
-        this.exportLoading = false
-      })
     },
     sizeChangeHandle (value) {
       this.pageSize = value
