@@ -1,5 +1,7 @@
 <template>
   <div class="mod-fee-reconciliation">
+    <fee-reconciliation-bulk v-if="bulkVisible" :filters="buildQueryParams()" @back="leaveBulk"></fee-reconciliation-bulk>
+    <div v-show="!bulkVisible">
     <el-form :inline="true" :model="queryForm" class="query-form">
       <el-form-item>
         <el-input v-model="queryForm.keyword" clearable placeholder="批次号/销售单号/确认函合同号/客户/货权" @keyup.enter.native="searchHandle"></el-input>
@@ -12,6 +14,9 @@
           <el-option label="已完成" :value="3"></el-option>
         </el-select>
       </el-form-item>
+      <el-form-item label="货权">
+        <el-input v-model="queryForm.ownershipName" clearable placeholder="输入货权" @keyup.enter.native="searchHandle"></el-input>
+      </el-form-item>
       <el-form-item label="出库日期">
         <el-date-picker v-model="queryForm.outboundDateRange" type="daterange" value-format="yyyy-MM-dd"
           range-separator="至" start-placeholder="开始日期" end-placeholder="结束日期" clearable
@@ -19,6 +24,9 @@
       </el-form-item>
       <el-form-item><el-button type="primary" @click="searchHandle">查询</el-button></el-form-item>
       <el-form-item><el-button @click="resetQuery">重置</el-button></el-form-item>
+      <el-form-item v-if="!dataScopeReadonly && isAuth('erp:funderloan:update')">
+        <el-button type="primary" @click="bulkVisible = true">批量对账</el-button>
+      </el-form-item>
       <el-form-item v-if="isAuth('erp:funderloan:list') && isAuth('erp:fee-reconciliation:profit-export')">
         <reconciliation-export-jobs :filters="buildQueryParams()"></reconciliation-export-jobs>
       </el-form-item>
@@ -26,6 +34,13 @@
 
     <el-table :data="dataList" border stripe v-loading="dataListLoading">
       <el-table-column prop="batchNo" label="出库批次号" min-width="160" show-overflow-tooltip></el-table-column>
+      <el-table-column prop="outboundDate" label="出库批次日期" width="125" align="center"></el-table-column>
+      <el-table-column label="销售金额（元）" min-width="145" align="right">
+        <template slot-scope="scope">
+          <span v-if="scope.row.saleAmount != null">{{ amount(scope.row.saleAmount) }}<small v-if="scope.row.saleAmountEstimated">（预计）</small></span>
+          <span v-else>—</span>
+        </template>
+      </el-table-column>
       <el-table-column prop="saleOrderNo" label="销售单号" min-width="170" show-overflow-tooltip></el-table-column>
       <el-table-column prop="confirmContractNos" label="确认函合同号" min-width="180" show-overflow-tooltip></el-table-column>
       <el-table-column prop="customerName" label="客户" min-width="180" show-overflow-tooltip></el-table-column>
@@ -201,7 +216,7 @@
               <el-table-column label="识别金额" width="110" align="right"><template slot-scope="scope">{{ amount(scope.row.recognizedAmount) }}</template></el-table-column>
               <el-table-column label="确认金额" width="110" align="right"><template slot-scope="scope">{{ amount(scope.row.confirmedAmount) }}</template></el-table-column>
               <el-table-column label="涉及确认函" min-width="220" show-overflow-tooltip><template slot-scope="scope">{{ voucherContracts(scope.row) }}</template></el-table-column>
-              <el-table-column label="原件" width="150"><template slot-scope="scope"><el-button type="text" @click="downloadPaymentVoucher(scope.row)">{{ scope.row.fileName || '下载凭证' }}</el-button></template></el-table-column>
+              <el-table-column label="原件" width="180"><template slot-scope="scope"><el-tag v-if="scope.row.sharedPaymentId" size="mini">共用</el-tag> <el-button type="text" @click="downloadPaymentVoucher(scope.row)">{{ scope.row.fileName || '下载凭证' }}</el-button></template></el-table-column>
             </el-table>
           </template>
         </div>
@@ -260,10 +275,12 @@
       </el-collapse>
       <span slot="footer"><el-button @click="formulaDialogVisible = false">关闭</el-button></span>
     </el-dialog>
+    </div>
   </div>
 </template>
 
 <script>
+import FeeReconciliationBulk from './fee-reconciliation-bulk'
 import { averageBilling, prepareSettlementBoxes, settlementBoxesError, zeroBoxPayment } from '@/utils/settlement-boxes'
 import VoucherBankSelect from '@/components/voucher-bank-select'
 import BillingLineSelect from '@/components/billing-line-select'
@@ -337,10 +354,11 @@ const emptyPaymentVoucherForm = () => ({
 })
 
 export default {
-  components: { VoucherBankSelect, BillingLineSelect, ChaoyueContractPrincipals, ReconciliationExportJobs, SecondaryCalculation: () => import('./secondary-calculation') },
+  components: { FeeReconciliationBulk, VoucherBankSelect, BillingLineSelect, ChaoyueContractPrincipals, ReconciliationExportJobs, SecondaryCalculation: () => import('./secondary-calculation') },
   data () {
     return {
-      queryForm: { keyword: '', workflowStatus: '', outboundDateRange: [] },
+      bulkVisible: false,
+      queryForm: { keyword: '', workflowStatus: '', outboundDateRange: [], ownershipName: '' },
       dataList: [],
       dataListLoading: false,
       pageIndex: 1,
@@ -600,11 +618,16 @@ export default {
       this.pageIndex = 1
       this.getDataList()
     },
+    leaveBulk () {
+      this.bulkVisible = false
+      this.getDataList()
+    },
     buildQueryParams () {
       const range = this.queryForm.outboundDateRange || []
       return {
         keyword: this.queryForm.keyword,
         workflowStatus: this.queryForm.workflowStatus,
+        ownershipName: this.queryForm.ownershipName,
         outboundDateStart: range[0] || '',
         outboundDateEnd: range[1] || ''
       }
@@ -616,7 +639,8 @@ export default {
         method: 'get',
         params: this.$http.adornParams(Object.assign({}, this.buildQueryParams(), {
           page: this.pageIndex,
-          limit: this.pageSize
+          limit: this.pageSize,
+          includeSaleAmount: true
         }))
       }).then(({ data }) => {
         if (data && data.code === 0) {
@@ -630,7 +654,7 @@ export default {
       })
     },
     resetQuery () {
-      this.queryForm = { keyword: '', workflowStatus: '', outboundDateRange: [] }
+      this.queryForm = { keyword: '', workflowStatus: '', outboundDateRange: [], ownershipName: '' }
       this.pageIndex = 1
       this.getDataList()
     },
