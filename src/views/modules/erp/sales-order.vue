@@ -104,6 +104,11 @@
       <el-table-column label="类型" width="100" align="center" show-overflow-tooltip>
         <template slot-scope="scope">{{ getSaleTypeLabel(scope.row.saleType) }}</template>
       </el-table-column>
+      <el-table-column label="来源" width="90" align="center">
+        <template slot-scope="scope">
+          <el-tag v-if="scope.row.mulianPurchaseNo" size="mini" :title="'牧链采购单：' + scope.row.mulianPurchaseNo">牧链</el-tag>
+        </template>
+      </el-table-column>
       <el-table-column prop="saleTotalBoxes" label="销售总箱数" min-width="130" align="right" show-overflow-tooltip>
         <template slot-scope="scope">{{ formatListTotal(scope.row.saleTotalBoxes, 3) }}</template>
       </el-table-column>
