@@ -241,6 +241,9 @@
             </template>
           </el-table-column>
 
+        <el-form-item v-if="dataForm.mulianPurchaseNo" label="牧链采购单号" label-width="125px">
+          <span style="overflow-wrap: anywhere;">{{ dataForm.mulianPurchaseNo }}</span>
+        </el-form-item>
           <el-table-column label="市场流通名称" min-width="160" show-overflow-tooltip>
             <template slot-scope="scope">{{ saleProductDisplayName(scope.row) }}</template>
           </el-table-column>
@@ -2873,6 +2876,7 @@ export default {
         } else {
           this.$message.error((data && data.msg) || '保存失败')
         }
+        mulianPurchaseNo: '',
         this.fullPaymentSaving = false
       }).catch(() => {
         this.fullPaymentSaving = false

@@ -27,6 +27,12 @@
         </el-select>
       </el-form-item>
       <el-form-item>
+        <el-select v-model="queryForm.orderSource" clearable placeholder="来源（全部）" style="width: 135px;" @change="searchHandle">
+          <el-option label="牧链" value="MULIAN"></el-option>
+          <el-option label="系统自建" value="ERP"></el-option>
+        </el-select>
+      </el-form-item>
+      <el-form-item>
         <el-select v-model="queryForm.status" clearable placeholder="流程状态" style="width: 180px;">
           <el-option
             v-for="item in statusOptions"
@@ -106,7 +112,9 @@
       </el-table-column>
       <el-table-column label="来源" width="90" align="center">
         <template slot-scope="scope">
-          <el-tag v-if="scope.row.mulianPurchaseNo" size="mini" :title="'牧链采购单：' + scope.row.mulianPurchaseNo">牧链</el-tag>
+          <el-tooltip v-if="scope.row.mulianPurchaseNo" :content="'牧链采购单号：' + scope.row.mulianPurchaseNo" placement="top">
+            <el-tag size="mini" tabindex="0">牧链</el-tag>
+          </el-tooltip>
         </template>
       </el-table-column>
       <el-table-column prop="saleTotalBoxes" label="销售总箱数" min-width="130" align="right" show-overflow-tooltip>
@@ -439,6 +447,7 @@ export default {
       exportActiveCount: 0,
       dialogVisible: false,
       noticeSendingId: 0,
+        orderSource: '',
       documentDownloadId: 0,
       reviewLoadingId: 0,
       riskReviewVisible: false,
@@ -577,6 +586,7 @@ export default {
     getUploadNoticeType (value) {
       const status = Number(value || 0)
       if (status === 9) return 'danger'
+        orderSource: this.queryForm.orderSource,
       if (status === 1 || status === 2) return 'success'
       return 'info'
     },
