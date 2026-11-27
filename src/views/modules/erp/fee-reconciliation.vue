@@ -36,17 +36,14 @@
     <el-table :data="dataList" border stripe v-loading="dataListLoading">
       <el-table-column prop="batchNo" label="出库批次号" min-width="160" show-overflow-tooltip></el-table-column>
       <el-table-column prop="outboundDate" label="出库批次日期" width="125" align="center"></el-table-column>
-      <el-table-column label="销售金额（元）" min-width="145" align="right">
+      <el-table-column label="销售金额（元）" min-width="285" align="right">
         <template slot-scope="scope">
-          <span v-if="scope.row.saleAmount != null">{{ amount(scope.row.saleAmount) }}<small v-if="scope.row.saleAmountEstimated">（预计）</small></span>
-          <span v-else>—</span>
+          <outbound-sale-amount :row="scope.row"></outbound-sale-amount>
         </template>
       </el-table-column>
       <el-table-column prop="saleOrderNo" label="销售单号" min-width="170" show-overflow-tooltip></el-table-column>
       <el-table-column prop="confirmContractNos" label="确认函合同号" min-width="180" show-overflow-tooltip></el-table-column>
       <el-table-column prop="customerName" label="客户" min-width="180" show-overflow-tooltip></el-table-column>
-      <el-table-column prop="secondaryPartnerSalesChannel" label="二批商销售渠道" min-width="150" show-overflow-tooltip></el-table-column>
-      <el-table-column prop="ownershipName" label="货权" min-width="180" show-overflow-tooltip></el-table-column>
       <el-table-column label="核算日期" width="115" align="center">
         <template slot-scope="scope">{{ dateOnly(scope.row.settlementDate) }}</template>
       </el-table-column>
@@ -56,6 +53,8 @@
       <el-table-column label="资方核算金额" width="135" align="right">
         <template slot-scope="scope">{{ amount(scope.row.statementAmount) }}</template>
       </el-table-column>
+      <el-table-column prop="secondaryPartnerSalesChannel" label="二批商销售渠道" min-width="150" show-overflow-tooltip></el-table-column>
+      <el-table-column prop="ownershipName" label="货权" min-width="180" show-overflow-tooltip></el-table-column>
       <el-table-column label="状态" width="120" align="center">
         <template slot-scope="scope">
           <el-tag :type="statusTag(scope.row.workflowStatus)" size="small">{{ scope.row.workflowStatusName }}</el-tag>
@@ -63,9 +62,10 @@
       </el-table-column>
       <el-table-column prop="completedAt" label="完成时间" width="180" show-overflow-tooltip></el-table-column>
       <el-table-column prop="completedUserName" label="完成人" width="120" show-overflow-tooltip></el-table-column>
-      <el-table-column fixed="right" label="操作" width="220" align="center">
+      <el-table-column fixed="right" label="操作" width="275" align="center">
         <template slot-scope="scope">
           <el-button type="text" size="small" @click="openReconciliation(scope.row)">{{ actionText(scope.row) }}</el-button>
+          <outbound-voucher-button :row="scope.row" @open="$refs.outboundVouchers.open(scope.row)"></outbound-voucher-button>
           <el-button v-if="scope.row.settlementId && isAuth('erp:fee-reconciliation:restart')" type="text" size="small" class="restart-button" @click="restartReconciliation(scope.row)">重新开始对账</el-button>
         </template>
       </el-table-column>
@@ -76,6 +76,7 @@
       layout="total, sizes, prev, pager, next, jumper"
       @size-change="sizeChangeHandle" @current-change="currentChangeHandle">
     </el-pagination>
+    <outbound-vouchers-dialog ref="outboundVouchers" scope="funder"></outbound-vouchers-dialog>
 
     <el-dialog :key="dialogInstanceKey" title="按出库批次费用对账" :visible.sync="dialogVisible" width="1280px" top="4vh" custom-class="batch-settlement-dialog" :close-on-click-modal="false" @close="closeStatementUploads">
       <div v-loading="dialogLoading" class="reconciliation-dialog-body">
@@ -284,6 +285,9 @@
 import FeeReconciliationBulk from './fee-reconciliation-bulk'
 import { averageBilling, prepareSettlementBoxes, settlementBoxesError, zeroBoxPayment } from '@/utils/settlement-boxes'
 import VoucherBankSelect from '@/components/voucher-bank-select'
+import OutboundSaleAmount from '@/components/outbound-sale-amount'
+import OutboundVoucherButton from '@/components/outbound-voucher-button'
+import OutboundVouchersDialog from '@/components/outbound-vouchers-dialog'
 import BillingLineSelect from '@/components/billing-line-select'
 import ChaoyueContractPrincipals from '@/components/chaoyue-contract-principals'
 import ReconciliationExportJobs from './reconciliation-export-jobs'
@@ -355,7 +359,10 @@ const emptyPaymentVoucherForm = () => ({
 })
 
 export default {
-  components: { FeeReconciliationBulk, VoucherBankSelect, BillingLineSelect, ChaoyueContractPrincipals, ReconciliationExportJobs, SecondaryCalculation: () => import('./secondary-calculation') },
+  components: {
+    FeeReconciliationBulk, VoucherBankSelect, BillingLineSelect, ChaoyueContractPrincipals, ReconciliationExportJobs,
+    OutboundSaleAmount, OutboundVoucherButton, OutboundVouchersDialog, SecondaryCalculation: () => import('./secondary-calculation')
+  },
   data () {
     return {
       bulkVisible: false,

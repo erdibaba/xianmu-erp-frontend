@@ -285,14 +285,6 @@
               下载关单检疫
             </el-button>
             <el-button
-              v-if="isAuth('erp:tradeorder:update')"
-              type="text"
-              size="small"
-              :loading="noticeSendingId === scope.row.id"
-              @click="sendUploadNotice(scope.row)">
-              {{ Number(scope.row.uploadNoticeStatus || 0) === 1 || Number(scope.row.uploadNoticeStatus || 0) === 2 ? '重新发送链接' : '发送上传链接' }}
-            </el-button>
-            <el-button
               v-if="isAuth('erp:tradeorder:delete') && !hasUploadedAttachment(scope.row)"
               type="text"
               size="small"
