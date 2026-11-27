@@ -32,9 +32,6 @@
       <el-table-column prop="saleOrderNo" label="销售单号" min-width="170" show-overflow-tooltip></el-table-column>
       <el-table-column prop="confirmContractNos" label="确认函合同号" min-width="180" show-overflow-tooltip></el-table-column>
       <el-table-column prop="customerName" label="客户" min-width="180" show-overflow-tooltip></el-table-column>
-      <el-table-column v-for="field in emptyColumns" :key="field.label" :label="field.label" :width="field.width" :align="field.align">
-        <template slot-scope="scope">—</template>
-      </el-table-column>
       <el-table-column prop="secondaryPartnerSalesChannel" label="二批商销售渠道" min-width="150" show-overflow-tooltip></el-table-column>
       <el-table-column prop="ownershipName" label="货权" min-width="180" show-overflow-tooltip></el-table-column>
       <el-table-column label="状态" width="140" align="center">
@@ -136,11 +133,6 @@ export default {
         { value: 2, name: '待确认', type: 'warning' },
         { value: 3, name: '已完成', type: 'success' },
         { value: 9, name: '已作废', type: 'info' }
-      ],
-      emptyColumns: [
-        { label: '核算日期', width: 115, align: 'center' },
-        { label: '系统预计应付', width: 135, align: 'right' },
-        { label: '资方核算金额', width: 135, align: 'right' }
       ]
     }
   },
