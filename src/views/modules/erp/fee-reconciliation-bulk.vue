@@ -388,7 +388,7 @@ export default {
       const payload = new FormData()
       payload.append('file', upload.file)
       this.uploading = true
-      this.request('/erp/funder-finance/voucher/recognize', 'post', null, payload).then(({ voucher }) => {
+      this.request(root + '/bulk/voucher/recognize', 'post', null, payload).then(({ voucher }) => {
         this.voucher = Object.assign(blankVoucher(), voucher, {
           confirmedAmount: Number(voucher.recognizedAmount || 0), bankSerialNo: voucher.serialNo || voucher.bankSerialNo || voucher.transactionNo || ''
         })

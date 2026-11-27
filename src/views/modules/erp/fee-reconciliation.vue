@@ -24,11 +24,12 @@
       </el-form-item>
       <el-form-item><el-button type="primary" @click="searchHandle">查询</el-button></el-form-item>
       <el-form-item><el-button @click="resetQuery">重置</el-button></el-form-item>
-      <el-form-item v-if="!dataScopeReadonly && isAuth('erp:funderloan:update')">
+      <el-form-item v-if="!dataScopeReadonly && isAuth('erp:funderloan:list') && isAuth('erp:fee-reconciliation:bulk')">
         <el-button type="primary" @click="bulkVisible = true">批量对账</el-button>
       </el-form-item>
-      <el-form-item v-if="isAuth('erp:funderloan:list') && isAuth('erp:fee-reconciliation:profit-export')">
-        <reconciliation-export-jobs :filters="buildQueryParams()"></reconciliation-export-jobs>
+      <el-form-item v-if="isAuth('erp:funderloan:list') && (canProfitExport || canPendingExport)">
+        <reconciliation-export-jobs :filters="buildQueryParams()" :profit-allowed="canProfitExport"
+          :pending-allowed="canPendingExport"></reconciliation-export-jobs>
       </el-form-item>
     </el-form>
 
@@ -388,6 +389,8 @@ export default {
     }
   },
   computed: {
+    canProfitExport () { return this.isAuth('erp:fee-reconciliation:profit-export') },
+    canPendingExport () { return this.isAuth('erp:fee-reconciliation:pending-export') },
     statementFiles () { return readStatementFiles(this.form) },
     chaoyuePrincipalMessage () { return this.chaoyueReconciliation ? chaoyuePrincipalNotice(this.form, this.amount) : '' },
     secondaryReconciliation () { return secondaryRule(this.form.ruleType) || (this.form.itemList || []).some(row => secondarySnapshot(row)) },

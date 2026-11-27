@@ -6,8 +6,8 @@
       <div class="export-actions">
         <span class="export-label">报告类型</span>
         <el-radio-group v-model="type" @change="submitError = ''">
-          <el-radio label="BATCH_PROFIT">出库批次盈亏报告</el-radio>
-          <el-radio label="PENDING_RECONCILIATION">待对账试算</el-radio>
+          <el-radio v-if="profitAllowed" label="BATCH_PROFIT">出库批次盈亏报告</el-radio>
+          <el-radio v-if="pendingAllowed" label="PENDING_RECONCILIATION">待对账试算</el-radio>
         </el-radio-group>
       </div>
       <template v-if="type === 'BATCH_PROFIT'">
@@ -78,7 +78,11 @@ const statusNames = ['待对账', '待确认', '待财务打款', '已完成']
 const active = job => job.status === 'QUEUED' || job.status === 'RUNNING'
 
 export default {
-  props: { filters: { type: Object, required: true } },
+  props: {
+    filters: { type: Object, required: true },
+    profitAllowed: Boolean,
+    pendingAllowed: Boolean
+  },
   data () {
     return {
       visible: false,
@@ -97,7 +101,10 @@ export default {
   },
   computed: {
     selectedJobActive () { return this.jobs.some(job => job.type === this.type && active(job)) },
-    canSubmit () { return !this.selectedJobActive && !this.loading && (this.type === batchProfit || !!this.settlementDate) },
+    canSubmit () {
+      if (this.selectedJobActive || this.loading) return false
+      return this.type === batchProfit ? this.profitAllowed : this.pendingAllowed && !!this.settlementDate
+    },
     profitParams () {
       return Object.assign({}, this.range === 'CURRENT' ? this.capturedFilters : {}, { range: this.range })
     }
@@ -109,7 +116,8 @@ export default {
   beforeDestroy () { this.stopPolling() },
   methods: {
     open () {
-      this.type = batchProfit
+      if (!this.profitAllowed && !this.pendingAllowed) return
+      this.type = this.profitAllowed ? batchProfit : pending
       this.range = 'CURRENT'
       this.capturedFilters = Object.assign({}, this.filters)
       this.settlementDate = ''
