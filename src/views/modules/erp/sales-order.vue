@@ -51,9 +51,9 @@
         </el-select>
       </el-form-item>
       <el-form-item>
-        <el-select v-model="queryForm.businessEntityId" clearable filterable placeholder="业务主体" style="width: 190px;">
+        <el-select v-model="queryForm.sellingEntityId" clearable filterable placeholder="销售主体" style="width: 190px;">
           <el-option
-            v-for="item in businessEntityOptions"
+            v-for="item in sellingEntityOptions"
             :key="item.id"
             :label="item.entityName"
             :value="item.id">
@@ -413,12 +413,12 @@ export default {
         saleType: '',
         status: '',
         riskStatus: '',
-        businessEntityId: '',
+        sellingEntityId: '',
         secondaryPartnerId: '',
         warehouseId: '',
         contractSignDateRange: []
       },
-      businessEntityOptions: [],
+      sellingEntityOptions: [],
       secondaryPartnerOptions: [],
       warehouseOptions: [],
       saleTypeOptions: [
@@ -516,7 +516,7 @@ export default {
         saleType: this.queryForm.saleType,
         status: this.queryForm.status,
         riskStatus: this.queryForm.riskStatus,
-        businessEntityId: this.queryForm.businessEntityId,
+        sellingEntityId: this.queryForm.sellingEntityId,
         secondaryPartnerId: this.queryForm.secondaryPartnerId,
         warehouseId: this.queryForm.warehouseId,
         contractSignDateStart: range[0] || '',
@@ -524,12 +524,12 @@ export default {
       }
     },
     loadQueryOptions () {
-      if (!this.businessEntityOptions.length) {
+      if (!this.sellingEntityOptions.length) {
         this.$http({
           url: this.$http.adornUrl('/erp/internalentity/select'),
           method: 'get'
         }).then(({ data }) => {
-          this.businessEntityOptions = (data && data.list) || []
+          this.sellingEntityOptions = (data && data.list) || []
         })
       }
       if (!this.secondaryPartnerOptions.length) {
