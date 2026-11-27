@@ -33,6 +33,7 @@
       </el-form-item>
     </el-form>
 
+    <outbound-sale-amount-note :rows="dataList"></outbound-sale-amount-note>
     <el-table :data="dataList" border stripe v-loading="dataListLoading">
       <el-table-column prop="batchNo" label="出库批次号" min-width="160" show-overflow-tooltip></el-table-column>
       <el-table-column prop="outboundDate" label="出库批次日期" width="125" align="center"></el-table-column>
@@ -286,6 +287,7 @@ import FeeReconciliationBulk from './fee-reconciliation-bulk'
 import { averageBilling, prepareSettlementBoxes, settlementBoxesError, zeroBoxPayment } from '@/utils/settlement-boxes'
 import VoucherBankSelect from '@/components/voucher-bank-select'
 import OutboundSaleAmount from '@/components/outbound-sale-amount'
+import OutboundSaleAmountNote from '@/components/outbound-sale-amount-note'
 import OutboundVoucherButton from '@/components/outbound-voucher-button'
 import OutboundVouchersDialog from '@/components/outbound-vouchers-dialog'
 import BillingLineSelect from '@/components/billing-line-select'
@@ -360,8 +362,16 @@ const emptyPaymentVoucherForm = () => ({
 
 export default {
   components: {
-    FeeReconciliationBulk, VoucherBankSelect, BillingLineSelect, ChaoyueContractPrincipals, ReconciliationExportJobs,
-    OutboundSaleAmount, OutboundVoucherButton, OutboundVouchersDialog, SecondaryCalculation: () => import('./secondary-calculation')
+    FeeReconciliationBulk,
+    VoucherBankSelect,
+    BillingLineSelect,
+    ChaoyueContractPrincipals,
+    ReconciliationExportJobs,
+    OutboundSaleAmount,
+    OutboundSaleAmountNote,
+    OutboundVoucherButton,
+    OutboundVouchersDialog,
+    SecondaryCalculation: () => import('./secondary-calculation')
   },
   data () {
     return {

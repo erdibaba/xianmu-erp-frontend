@@ -23,6 +23,7 @@
       </el-form-item>
     </el-form>
 
+    <outbound-sale-amount-note :rows="rows"></outbound-sale-amount-note>
     <el-table v-loading="loading" :data="rows" border stripe>
       <el-table-column prop="batchNo" label="出库批次号" min-width="160" show-overflow-tooltip></el-table-column>
       <el-table-column prop="outboundDate" label="出库批次日期" width="125" align="center"></el-table-column>
@@ -115,6 +116,7 @@
 
 <script>
 import OutboundSaleAmount from '@/components/outbound-sale-amount'
+import OutboundSaleAmountNote from '@/components/outbound-sale-amount-note'
 import OutboundVoucherButton from '@/components/outbound-voucher-button'
 import OutboundVouchersDialog from '@/components/outbound-vouchers-dialog'
 
@@ -122,7 +124,7 @@ const root = '/erp/outbound-batch-review/non-funder'
 const blankFilters = () => ({ keyword: '', outboundBatchStatus: '', ownershipName: '', outboundDateRange: [] })
 
 export default {
-  components: { OutboundSaleAmount, OutboundVoucherButton, OutboundVouchersDialog },
+  components: { OutboundSaleAmount, OutboundSaleAmountNote, OutboundVoucherButton, OutboundVouchersDialog },
   data () {
     return {
       query: blankFilters(), rows: [], page: 1, limit: 20, total: 0, loading: false, listVersion: 0,
