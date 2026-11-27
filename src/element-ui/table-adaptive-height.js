@@ -1,3 +1,5 @@
+import floatingTableScroll from './table-floating-scroll'
+
 const ROW_LIMIT = 10
 const ATTRIBUTE = 'data-erp-adaptive-rows'
 
@@ -156,6 +158,7 @@ export default function adaptiveTable (Table) {
   return {
     name: 'ElTable',
     extends: Table,
+    mixins: [floatingTableScroll],
     data () { return { erpAdaptiveRowsActive: false } },
     computed: {
       shouldUpdateHeight () { return this.erpAdaptiveRowsActive || native.computed.shouldUpdateHeight.call(this) },

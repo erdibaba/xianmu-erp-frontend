@@ -13,3 +13,34 @@
     max-height: none !important;
   }
 }
+
+.erp-table-horizontal-scroll {
+  position: fixed;
+  box-sizing: border-box;
+  background: #e9edf3;
+  border: 1px solid #bec9d7;
+  border-radius: 5px;
+  touch-action: none;
+  cursor: pointer;
+  user-select: none;
+
+  &[hidden] { display: none; }
+
+  &:focus-visible {
+    outline: 2px solid #3c73a8;
+    outline-offset: -1px;
+  }
+
+  &__thumb {
+    position: absolute;
+    top: 2px;
+    bottom: 2px;
+    left: 0;
+    background: #6b819b;
+    border-radius: 4px;
+    cursor: grab;
+  }
+
+  &:hover &__thumb { background: #516d8b; }
+  &:active &__thumb { cursor: grabbing; }
+}
