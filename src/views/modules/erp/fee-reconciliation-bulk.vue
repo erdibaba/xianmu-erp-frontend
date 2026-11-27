@@ -259,15 +259,20 @@ export default {
       this.loadPage(1)
     },
     request (path, method, params, data) {
-      return this.$http({ url: this.$http.adornUrl(path),
+      const config = {
+        url: this.$http.adornUrl(path),
         method,
         params: params && this.$http.adornParams(params),
         data,
-        headers: data instanceof FormData ? { 'Content-Type': 'multipart/form-data' } : undefined,
-        timeout: 180000 }).then(({ data: body }) => {
-          if (!body || body.code !== 0) throw new Error((body && body.msg) || '请求失败，请重试')
-          return body
-        })
+        timeout: 180000
+      }
+      if (data instanceof FormData) {
+        config.headers = { 'Content-Type': 'multipart/form-data' }
+      }
+      return this.$http(config).then(({ data: body }) => {
+        if (!body || body.code !== 0) throw new Error((body && body.msg) || '请求失败，请重试')
+        return body
+      })
     },
     query (page, limit) {
       return this.request(root + '/list', 'get', {
