@@ -104,6 +104,7 @@
               </el-table-column>
               <el-table-column label="Excel 行" width="90"><template slot-scope="scope">{{ scope.row.rows.join('、') }}</template></el-table-column>
               <el-table-column prop="contract" label="外商合同号" min-width="160" show-overflow-tooltip></el-table-column>
+              <el-table-column label="涉及出库批次号" min-width="185" show-overflow-tooltip><template slot-scope="scope">{{ involvedBatchNos(scope.row.details) }}</template></el-table-column>
               <el-table-column prop="container" label="柜号" width="126"></el-table-column>
               <el-table-column prop="factory" label="厂号" width="85"></el-table-column>
               <el-table-column prop="sku" label="小编码" width="90"></el-table-column>
@@ -243,6 +244,10 @@ export default {
   methods: {
     cents,
     amount (value) { return value == null ? '—' : Number(value).toFixed(2) },
+    involvedBatchNos (details) {
+      const batchNos = (details || []).map(row => String(row.batchNo || '').trim()).filter(Boolean)
+      return Array.from(new Set(batchNos)).join('、') || '—'
+    },
     keyFor (row) { return this.stage === '0' ? row.outboundBatchId : row.settlementId },
     toggle (row, checked) {
       if (checked) this.$set(this.selected, this.keyFor(row), row)
