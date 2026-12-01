@@ -78,7 +78,10 @@ export default {
       this.fileBusy = true
       const version = this.version
       try {
-        const { data } = await this.$http.get(this.$http.adornUrl(this.endpoint + '/files/' + file.fileId), { responseType: 'blob' })
+        const { data } = await this.$http.get(this.$http.adornUrl(this.endpoint + '/files/' + file.fileId), {
+          responseType: 'blob',
+          params: preview ? { preview: 1 } : undefined
+        })
         if (version !== this.version) return
         if (!(data instanceof Blob) || !data.size || data.type.indexOf('json') >= 0) throw new Error('水单文件不可用')
         const name = file.fileName || '水单附件'
