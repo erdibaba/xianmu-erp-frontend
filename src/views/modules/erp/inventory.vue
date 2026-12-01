@@ -79,6 +79,7 @@
           </el-table-column>
           <el-table-column prop="businessEntityName" label="业务归属主体" min-width="180" show-overflow-tooltip></el-table-column>
           <el-table-column prop="ownershipName" label="货权" min-width="170" show-overflow-tooltip></el-table-column>
+          <el-table-column label="库存来源" width="108" align="center"><template slot-scope="scope">{{ stockOriginText(scope.row.stockOrigin) }}</template></el-table-column>
           <el-table-column prop="earliestInboundDate" label="最早入库" width="115" align="center" header-align="center">
             <template slot-scope="scope">{{ formatDate(scope.row.earliestInboundDate || scope.row.inboundDate) }}</template>
           </el-table-column>
@@ -104,6 +105,8 @@
           </el-table-column>
           <el-table-column prop="damageReason" label="报损原因" min-width="200" show-overflow-tooltip></el-table-column>
           <el-table-column prop="availableWeightKg" label="可售重量(KG)" width="120" align="right" header-align="center"></el-table-column>
+          <el-table-column label="退货余箱（含占用）" width="145" align="right" show-overflow-tooltip><template slot-scope="scope">{{ returnBoxesText(scope.row.returnRemainingBoxes) }}</template></el-table-column>
+          <el-table-column label="退货余重(KG，含占用)" width="165" align="right" show-overflow-tooltip><template slot-scope="scope">{{ returnWeightText(scope.row.returnRemainingWeightKg) }}</template></el-table-column>
           <el-table-column label="预警" width="90" align="center" header-align="center">
             <template slot-scope="scope">
               <el-tag v-if="scope.row.freshnessWarning" size="small" type="warning">保鲜</el-tag>
@@ -207,6 +210,7 @@
           <el-table-column prop="productNameEn" label="英文名称" min-width="220" show-overflow-tooltip></el-table-column>
           <el-table-column prop="businessEntityName" label="业务归属主体" min-width="180" show-overflow-tooltip></el-table-column>
           <el-table-column prop="ownershipName" label="货权" min-width="170" show-overflow-tooltip></el-table-column>
+          <el-table-column label="库存来源" width="108" align="center"><template slot-scope="scope">{{ stockOriginText(scope.row.stockOrigin) }}</template></el-table-column>
           <el-table-column prop="temperatureZone" label="温区" width="90" align="center" header-align="center"></el-table-column>
           <el-table-column prop="inboundDate" label="入库时间" width="115" align="center" header-align="center">
             <template slot-scope="scope">{{ formatDate(scope.row.inboundDate) }}</template>
@@ -243,6 +247,8 @@
           </el-table-column>
           <el-table-column prop="damageReason" label="报损原因" min-width="200" show-overflow-tooltip></el-table-column>
           <el-table-column prop="availableWeightKg" label="可售重量(KG)" width="120" align="right" header-align="center"></el-table-column>
+          <el-table-column label="退货余箱（含占用）" width="145" align="right" show-overflow-tooltip><template slot-scope="scope">{{ returnBoxesText(scope.row.returnRemainingBoxes) }}</template></el-table-column>
+          <el-table-column label="退货余重(KG，含占用)" width="165" align="right" show-overflow-tooltip><template slot-scope="scope">{{ returnWeightText(scope.row.returnRemainingWeightKg) }}</template></el-table-column>
           <el-table-column label="预警" width="90" align="center" header-align="center">
             <template slot-scope="scope">
               <el-tag v-if="scope.row.freshnessWarning" size="small" type="warning">保鲜</el-tag>
@@ -581,7 +587,13 @@
         <span>业务归属：{{ currentInventoryRow.businessEntityName || '-' }}</span>
         <span>货权：{{ currentInventoryRow.ownershipName || '-' }}</span>
       </div>
-      <el-table :data="batchList" border stripe v-loading="batchLoading" height="430">
+      <el-radio-group v-if="currentBatchType === 'spot'" v-model="batchOriginFilter" size="mini" class="batch-summary">
+        <el-radio-button label="ALL">全部来源</el-radio-button>
+        <el-radio-button label="INBOUND">原入库</el-radio-button>
+        <el-radio-button label="SALE_RETURN">退货回库</el-radio-button>
+        <el-radio-button v-if="hasUnverifiedBatchOrigin" label="UNKNOWN">待核实</el-radio-button>
+      </el-radio-group>
+      <el-table :data="visibleBatchList" border stripe v-loading="batchLoading" height="430">
         <el-table-column type="index" label="序号" width="60" align="center" header-align="center"></el-table-column>
         <template v-if="currentBatchType === 'spot'">
           <el-table-column prop="warehouseName" label="仓库" min-width="140" show-overflow-tooltip></el-table-column>
@@ -589,6 +601,10 @@
           <el-table-column prop="factoryNo" label="厂号" width="80" align="center" header-align="center" show-overflow-tooltip></el-table-column>
           <el-table-column prop="businessEntityName" label="业务归属主体" min-width="180" show-overflow-tooltip></el-table-column>
           <el-table-column prop="ownershipName" label="货权" min-width="170" show-overflow-tooltip></el-table-column>
+          <el-table-column label="库存来源" width="108" align="center"><template slot-scope="scope">{{ stockOriginText(scope.row.stockOrigin) }}</template></el-table-column>
+          <el-table-column label="退货单号" width="166" show-overflow-tooltip><template slot-scope="scope">
+            {{ scope.row.stockOrigin === 'SALE_RETURN' ? (scope.row.stockReturnOrderNo || '待核实') : '—' }}
+          </template></el-table-column>
           <el-table-column prop="contractNo" label="合同号" min-width="140" show-overflow-tooltip></el-table-column>
           <el-table-column prop="customerName" label="客户" min-width="160" show-overflow-tooltip></el-table-column>
           <el-table-column prop="temperatureZone" label="温区" width="90" align="center" header-align="center"></el-table-column>
@@ -790,6 +806,7 @@
         futuresList: [],
         recordList: [],
         batchList: [],
+        batchOriginFilter: 'ALL',
         spotLoading: false,
         spotContainerProductLoading: false,
         weightedCostLoading: false,
@@ -809,11 +826,29 @@
         currentWeightedCostRow: null
       }
     },
+    computed: {
+      hasUnverifiedBatchOrigin () {
+        return this.batchList.some(row => !row.stockOrigin || row.stockOrigin === 'UNKNOWN')
+      },
+      visibleBatchList () {
+        if (this.currentBatchType !== 'spot' || this.batchOriginFilter === 'ALL') return this.batchList
+        return this.batchList.filter(row => (row.stockOrigin || 'UNKNOWN') === this.batchOriginFilter)
+      }
+    },
     activated () {
       this.loadWarehouses()
       this.getDataList()
     },
     methods: {
+      stockOriginText (origin) {
+        return { INBOUND: '原入库', SALE_RETURN: '退货回库', MIXED: '混合来源', UNKNOWN: '待核实' }[origin] || '—'
+      },
+      returnBoxesText (amount) {
+        return amount === undefined ? '—' : amount === null ? '待核实' : amount
+      },
+      returnWeightText (amount) {
+        return amount === undefined ? '—' : amount === null ? '待核实' : this.formatWeight(amount)
+      },
       reportBoxes (row, field) {
         const value = row[field === 'inboundBoxes' ? 'reportInboundBoxes' : 'reportPackingBoxes']
         return value === null || value === undefined ? row[field] : Number(value)
@@ -1223,6 +1258,7 @@
         this.currentInventoryRow = row
         const isSpotLike = type === 'spot' || type === 'spotContainerProduct'
         this.currentBatchType = isSpotLike ? 'spot' : 'futures'
+        this.batchOriginFilter = 'ALL'
         this.batchList = []
         this.batchDialogTitle = type === 'futures' ? '期货库存来源详情' : (type === 'spotContainerProduct' ? '柜号产品库存来源详情' : '现货库存来源详情')
         this.batchDialogVisible = true
