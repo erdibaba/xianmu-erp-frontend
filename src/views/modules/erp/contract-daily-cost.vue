@@ -36,7 +36,7 @@
 
     <el-table :data="dataList" border stripe v-loading="dataListLoading" height="640">
       <el-table-column type="index" label="序号" width="60" align="center" header-align="center"></el-table-column>
-      <el-table-column prop="contract_no" label="确认函合同号" min-width="170" show-overflow-tooltip></el-table-column>
+      <el-table-column prop="contract_no" label="确认函合同号" width="155" show-overflow-tooltip></el-table-column>
       <el-table-column prop="cost_date" label="成本日期" width="115" align="center" header-align="center">
         <template slot-scope="scope">{{ dateText(scope.row.cost_date) }}</template>
       </el-table-column>

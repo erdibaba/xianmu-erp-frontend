@@ -93,7 +93,7 @@
                           <template slot-scope="scope">{{ dateOnly(scope.row.outboundDate) }}</template>
                         </el-table-column>
                         <el-table-column prop="warehouseNames" label="仓库" min-width="145" show-overflow-tooltip></el-table-column>
-                        <el-table-column prop="productCodes" label="产品编码" min-width="125" show-overflow-tooltip></el-table-column>
+                        <el-table-column prop="productCodes" label="产品编码" width="110" show-overflow-tooltip></el-table-column>
                         <el-table-column prop="shippedBoxes" label="箱数" width="75" align="right"></el-table-column>
                         <el-table-column label="重量(KG)" width="105" align="right">
                           <template slot-scope="scope">{{ weight(scope.row.shippedWeight) }}</template>
@@ -124,7 +124,7 @@
                     </div>
                   </template>
                 </el-table-column>
-                <el-table-column prop="saleOrderNo" label="销售单号" min-width="155" show-overflow-tooltip></el-table-column>
+                <el-table-column prop="saleOrderNo" label="销售单号" width="155" show-overflow-tooltip></el-table-column>
                 <el-table-column prop="saleContractNo" label="销售合同号" min-width="145" show-overflow-tooltip></el-table-column>
                 <el-table-column prop="customerName" label="客户/二批商" min-width="170" show-overflow-tooltip></el-table-column>
                 <el-table-column prop="sellingEntityName" label="销售主体" min-width="170" show-overflow-tooltip></el-table-column>

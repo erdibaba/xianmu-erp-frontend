@@ -228,8 +228,8 @@
               height="440"
               empty-text="暂无关联客户订单确认">
               <el-table-column type="index" label="序号" width="60" align="center"></el-table-column>
-              <el-table-column prop="contractNo" label="确认函合同号" min-width="170" show-overflow-tooltip></el-table-column>
-              <el-table-column prop="containerNo" label="柜号" min-width="150" show-overflow-tooltip></el-table-column>
+              <el-table-column prop="contractNo" label="确认函合同号" width="155" show-overflow-tooltip></el-table-column>
+              <el-table-column prop="containerNo" label="柜号" width="130" show-overflow-tooltip></el-table-column>
               <el-table-column prop="buyerPartnerName" label="采购方" min-width="180" show-overflow-tooltip></el-table-column>
               <el-table-column prop="coldFreshType" label="冷冻/冷鲜" width="110" align="center"></el-table-column>
               <el-table-column label="预计到港" width="120" align="center">
@@ -262,7 +262,7 @@
               <el-table-column label="预售重量(KG)" width="140" align="right">
                 <template slot-scope="scope">{{ money(scope.row.presaleWeightKg) }}</template>
               </el-table-column>
-              <el-table-column label="已确认重量(KG)" width="150" align="right">
+              <el-table-column label="已确认重量(KG)" width="135" align="right" show-overflow-tooltip>
                 <template slot-scope="scope">{{ money(scope.row.confirmedWeightKg) }}</template>
               </el-table-column>
               <el-table-column label="剩余未确认(KG)" width="150" align="right">
@@ -714,7 +714,7 @@
                 <el-table :data="dataForm.customsList" border max-height="450" size="small">
                   <el-table-column type="index" label="序号" width="60" align="center"></el-table-column>
                   <el-table-column prop="fileName" label="文件名称" min-width="220" show-overflow-tooltip></el-table-column>
-                  <el-table-column label="上传时间" width="180">
+                  <el-table-column label="上传时间" width="160" show-overflow-tooltip>
                     <template slot-scope="scope">{{ formatDateTime(scope.row.createTime || scope.row.updateTime) }}</template>
                   </el-table-column>
                   <el-table-column prop="recognizedGrossWeight" label="识别毛重(KG)" width="145" align="right"></el-table-column>
@@ -749,7 +749,7 @@
                   size="small">
                   <el-table-column type="index" label="序号" width="60" align="center"></el-table-column>
                   <el-table-column prop="fileName" label="文件名称" min-width="220"></el-table-column>
-                  <el-table-column label="上传时间" width="180">
+                  <el-table-column label="上传时间" width="160" show-overflow-tooltip>
                     <template slot-scope="scope">
                       {{ formatDateTime(scope.row.createTime || scope.row.updateTime) }}
                     </template>
@@ -839,7 +839,7 @@
           class="linked-confirm-detail-table">
           <el-table-column type="index" label="序号" width="60" align="center"></el-table-column>
           <el-table-column prop="sourceProductCode" label="确认函编码" min-width="120" show-overflow-tooltip></el-table-column>
-          <el-table-column prop="productCode" label="系统编码" min-width="120" show-overflow-tooltip></el-table-column>
+          <el-table-column prop="productCode" label="系统编码" width="110" show-overflow-tooltip></el-table-column>
           <el-table-column prop="productName" label="产品中文名" min-width="160" show-overflow-tooltip></el-table-column>
           <el-table-column prop="productNameEn" label="产品英文名" min-width="220" show-overflow-tooltip></el-table-column>
           <el-table-column prop="marketCirculationName" label="市场流通名称" min-width="180" show-overflow-tooltip></el-table-column>

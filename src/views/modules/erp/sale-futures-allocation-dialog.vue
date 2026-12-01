@@ -54,7 +54,7 @@
               <el-table-column type="selection" width="48" :selectable="lotSelectable"></el-table-column>
               <el-table-column prop="warehouseName" label="仓库" min-width="140"></el-table-column>
               <el-table-column prop="ownershipName" label="货权" min-width="130"></el-table-column>
-              <el-table-column prop="factoryNo" label="厂号" width="100"></el-table-column>
+              <el-table-column prop="factoryNo" label="厂号" width="80" show-overflow-tooltip></el-table-column>
               <el-table-column label="生产日期" width="115"><template slot-scope="lotScope">{{ dateOnly(lotScope.row.productionDate) }}</template></el-table-column>
               <el-table-column label="过期日期" width="150">
                 <template slot-scope="lotScope"><span :class="{ expired: Number(lotScope.row.expired || 0) === 1 }">{{ dateOnly(lotScope.row.expiryDate) }}</span><el-tag v-if="Number(lotScope.row.expired || 0) === 1" type="danger" size="mini">已过期</el-tag></template>
@@ -68,7 +68,7 @@
         <el-table-column label="预计到港" width="115"><template slot-scope="scope">{{ dateOnly(scope.row.expectedArrivalDate) }}</template></el-table-column>
         <el-table-column prop="productCode" label="产品编码" width="110"></el-table-column>
         <el-table-column prop="marketCirculationName" label="市场流通名称" min-width="180"></el-table-column>
-        <el-table-column prop="containerNo" label="柜号" min-width="130"></el-table-column>
+        <el-table-column prop="containerNo" label="柜号" width="130" show-overflow-tooltip></el-table-column>
         <el-table-column prop="warehouseNames" label="仓库" min-width="140"></el-table-column>
         <el-table-column prop="ownershipNames" label="货权" min-width="130"></el-table-column>
         <el-table-column prop="availableBoxes" label="可售箱数" width="95" align="right"></el-table-column>
@@ -84,7 +84,7 @@
         <el-table-column prop="sourceContainerNo" label="柜号" min-width="125"></el-table-column>
         <el-table-column prop="warehouseName" label="仓库" min-width="135"></el-table-column>
         <el-table-column prop="ownershipName" label="货权" min-width="125"></el-table-column>
-        <el-table-column prop="contractFactoryNo" label="厂号" width="95"></el-table-column>
+        <el-table-column prop="contractFactoryNo" label="厂号" width="80" show-overflow-tooltip></el-table-column>
         <el-table-column label="生产日期" width="115"><template slot-scope="scope">{{ dateOnly(scope.row.productionDate) }}</template></el-table-column>
         <el-table-column label="过期日期" width="115"><template slot-scope="scope"><span :class="{ expired: Number(scope.row.expired || 0) === 1 }">{{ dateOnly(scope.row.expiryDate) }}</span></template></el-table-column>
         <el-table-column label="操作" width="70" fixed="right"><template slot-scope="scope"><el-button type="text" size="small" @click="allocationList.splice(scope.$index, 1)">移除</el-button></template></el-table-column>

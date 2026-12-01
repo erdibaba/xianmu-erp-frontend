@@ -35,14 +35,14 @@
 
     <outbound-sale-amount-note :rows="dataList"></outbound-sale-amount-note>
     <el-table :data="dataList" border stripe v-loading="dataListLoading">
-      <el-table-column prop="batchNo" label="出库批次号" min-width="160" show-overflow-tooltip></el-table-column>
+      <el-table-column prop="batchNo" label="出库批次号" width="150" show-overflow-tooltip></el-table-column>
       <el-table-column prop="outboundDate" label="出库批次日期" width="115" align="center"></el-table-column>
       <el-table-column label="销售金额（元）" width="140" align="right" show-overflow-tooltip>
         <template slot-scope="scope">
           <outbound-sale-amount :row="scope.row"></outbound-sale-amount>
         </template>
       </el-table-column>
-      <el-table-column prop="saleOrderNo" label="销售单号" min-width="170" show-overflow-tooltip></el-table-column>
+      <el-table-column prop="saleOrderNo" label="销售单号" width="155" show-overflow-tooltip></el-table-column>
       <el-table-column prop="confirmContractNos" label="确认函合同号" min-width="180" show-overflow-tooltip></el-table-column>
       <el-table-column prop="customerName" label="客户" min-width="180" show-overflow-tooltip></el-table-column>
       <el-table-column label="核算日期" width="115" align="center">
@@ -222,7 +222,7 @@
             <el-table v-if="form.statementContracts.length" :data="form.statementContracts" border stripe max-height="520">
               <el-table-column prop="confirmContractNo" label="确认函合同号" min-width="150"></el-table-column>
               <el-table-column label="账单应付（元）" width="145" align="right"><template slot-scope="scope">{{ amount(scope.row.paymentAmount) }}</template></el-table-column>
-              <el-table-column label="账单本次还本（元）" width="165" align="right"><template slot-scope="scope">{{ amount(scope.row.principalAmount) }}</template></el-table-column>
+              <el-table-column label="账单本次还本（元）" width="145" align="right" show-overflow-tooltip><template slot-scope="scope">{{ amount(scope.row.principalAmount) }}</template></el-table-column>
             </el-table>
             <div class="section-title">财务打款凭证</div>
             <div class="payment-progress">

@@ -13,7 +13,7 @@
 
     <el-table :data="dataList" border stripe v-loading="dataListLoading" @selection-change="selectionChangeHandle">
       <el-table-column type="selection" width="50" align="center" header-align="center"></el-table-column>
-      <el-table-column prop="warehouseCode" label="仓库编码" min-width="120" align="center" header-align="center"></el-table-column>
+      <el-table-column prop="warehouseCode" label="仓库编码" width="110" align="center" header-align="center" show-overflow-tooltip></el-table-column>
       <el-table-column prop="warehouseName" label="仓库名称" min-width="180" show-overflow-tooltip></el-table-column>
       <el-table-column prop="warehouseType" label="类型" width="120" align="center" header-align="center"></el-table-column>
       <el-table-column prop="freeStorageDays" label="免仓天数" width="100" align="right" header-align="center"></el-table-column>

@@ -229,7 +229,7 @@
             </template>
           </el-table-column>
           <el-table-column prop="customerReference" label="采购方" min-width="180" show-overflow-tooltip></el-table-column>
-          <el-table-column label="订单合同金额" width="160" align="right">
+          <el-table-column label="订单合同金额" width="145" align="right" show-overflow-tooltip>
             <template slot-scope="scope">{{ money(scope.row.orderContractAmount) }}</template>
           </el-table-column>
           <el-table-column label="分摊打款金额" width="190">
@@ -303,12 +303,12 @@
               <span v-else class="row-support-tip">内部主体不出资，无需上传</span>
             </template>
           </el-table-column>
-          <el-table-column v-if="isFunderPayment" label="出资确认金额" width="160">
+          <el-table-column v-if="isFunderPayment" label="出资确认金额" width="145" show-overflow-tooltip>
             <template slot-scope="scope">
               {{ hasXianmuContribution(scope.row) ? money(scope.row.xianmuContributionModifiedAmount) : '-' }}
             </template>
           </el-table-column>
-          <el-table-column v-if="isFunderPayment" label="出资日期" width="180">
+          <el-table-column v-if="isFunderPayment" label="出资日期" width="160" show-overflow-tooltip>
             <template slot-scope="scope">
               {{ hasXianmuContribution(scope.row) ? (scope.row.xianmuContributionDate || '-') : '-' }}
             </template>
@@ -531,7 +531,7 @@
       </div>
       <el-table :data="depositSupplementForm.voucherList || []" border max-height="260" style="margin-top: 12px">
         <el-table-column type="index" label="序号" width="60" align="center"></el-table-column>
-        <el-table-column prop="fileName" label="凭证文件" min-width="260" show-overflow-tooltip></el-table-column>
+        <el-table-column prop="fileName" label="凭证文件" min-width="205" show-overflow-tooltip></el-table-column>
         <el-table-column label="确认金额" width="170" align="center">
           <template slot-scope="scope">
             <el-input-number v-model="scope.row.modifiedAmount" :min="0" :precision="2" :controls="false" style="width: 140px"></el-input-number>
@@ -611,7 +611,7 @@
       </el-alert>
       <el-table :data="voucherManageList" border max-height="420">
         <el-table-column type="index" label="序号" width="60" align="center"></el-table-column>
-        <el-table-column prop="fileName" label="凭证文件" min-width="230" show-overflow-tooltip></el-table-column>
+        <el-table-column prop="fileName" label="凭证文件" min-width="205" show-overflow-tooltip></el-table-column>
         <el-table-column label="确认金额" width="180">
           <template slot-scope="scope">
             <el-input-number
@@ -704,12 +704,12 @@
         style="margin-top: 16px">
         <el-table-column type="index" label="序号" width="60" align="center"></el-table-column>
         <el-table-column prop="presaleOrderNo" label="预销售单号" min-width="180"></el-table-column>
-        <el-table-column prop="confirmContractNo" label="确认函合同号" min-width="180"></el-table-column>
+        <el-table-column prop="confirmContractNo" label="确认函合同号" width="155" show-overflow-tooltip></el-table-column>
         <el-table-column v-if="detailData.paymentType === 1" prop="latestPickupDate" label="最迟提货日" width="120" align="center"></el-table-column>
-        <el-table-column label="订单合同金额" width="160" align="right">
+        <el-table-column label="订单合同金额" width="145" align="right" show-overflow-tooltip>
           <template slot-scope="scope">{{ money(detailOrderContractAmount(scope.row)) }}</template>
         </el-table-column>
-        <el-table-column label="分摊打款金额" width="180" align="right">
+        <el-table-column label="分摊打款金额" width="145" align="right" show-overflow-tooltip>
           <template slot-scope="scope">{{ money(scope.row.allocationAmount) }}</template>
         </el-table-column>
         <el-table-column v-if="detailData.paymentType === 1" label="内部主体是否出资" width="150" align="center">

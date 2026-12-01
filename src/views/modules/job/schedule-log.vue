@@ -64,8 +64,8 @@
         prop="createTime"
         header-align="center"
         align="center"
-        width="180"
-        label="执行时间">
+        width="160"
+        label="执行时间" show-overflow-tooltip>
       </el-table-column>
     </el-table>
     <el-pagination

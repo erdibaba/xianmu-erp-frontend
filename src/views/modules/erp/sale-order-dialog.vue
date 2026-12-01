@@ -497,7 +497,7 @@
                   <el-table-column prop="warehouseName" label="仓库" min-width="140"></el-table-column>
                   <el-table-column prop="businessEntityName" label="业务归属" min-width="150"></el-table-column>
                   <el-table-column prop="ownershipName" label="货权" min-width="130"></el-table-column>
-                  <el-table-column prop="factoryNo" label="厂号" width="100"></el-table-column>
+                  <el-table-column prop="factoryNo" label="厂号" width="80" show-overflow-tooltip></el-table-column>
                   <el-table-column label="生产日期" width="115"><template slot-scope="lotScope">{{ formatDateOnly(lotScope.row.productionDate) }}</template></el-table-column>
                   <el-table-column label="过期日期" width="115">
                     <template slot-scope="lotScope">
@@ -551,7 +551,7 @@
           size="mini"
           class="allocation-table">
           <el-table-column type="index" label="序号" width="60" align="center"></el-table-column>
-          <el-table-column prop="productCode" label="产品编码" min-width="120"></el-table-column>
+          <el-table-column prop="productCode" label="产品编码" width="110" show-overflow-tooltip></el-table-column>
           <el-table-column label="市场流通名称" min-width="160" show-overflow-tooltip>
             <template slot-scope="scope">{{ saleProductDisplayName(scope.row) }}</template>
           </el-table-column>
@@ -572,7 +572,7 @@
             <template slot-scope="scope">{{ formatNumber(scope.row.salePriceKg, 2) }}</template>
           </el-table-column>
           <el-table-column prop="contractQuantityKg" label="预计重量KG" width="115" align="right"></el-table-column>
-          <el-table-column prop="contractFactoryNo" label="厂号" width="100"></el-table-column>
+          <el-table-column prop="contractFactoryNo" label="厂号" width="80" show-overflow-tooltip></el-table-column>
           <el-table-column prop="warehouseName" label="仓库" min-width="140"></el-table-column>
           <el-table-column label="入库日期" width="120" align="center">
             <template slot-scope="scope">{{ formatDateOnly(scope.row.inboundDate) }}</template>
@@ -653,7 +653,7 @@
                 确认合同无误</el-button>
             </div>
             <el-table :data="getFileListByType('SIGNED_CONTRACT')" border size="mini" class="attachment-table">
-              <el-table-column prop="fileName" label="文件名称" min-width="240" show-overflow-tooltip></el-table-column>
+              <el-table-column prop="fileName" label="文件名称" min-width="205" show-overflow-tooltip></el-table-column>
               <el-table-column label="上传时间" width="170" align="center">
                 <template slot-scope="scope">{{ formatDateTime(scope.row.createTime) }}</template>
               </el-table-column>
@@ -691,7 +691,7 @@
               </el-button>
             </div>
             <el-table :data="getFileListByType('BUYER_PAYMENT_PROOF')" border size="mini" class="attachment-table">
-              <el-table-column prop="fileName" label="文件名称" min-width="240" show-overflow-tooltip></el-table-column>
+              <el-table-column prop="fileName" label="文件名称" min-width="205" show-overflow-tooltip></el-table-column>
               <el-table-column label="上传时间" width="170" align="center">
                 <template slot-scope="scope">{{ formatDateTime(scope.row.createTime) }}</template>
               </el-table-column>
@@ -729,7 +729,7 @@
               </el-button>
             </div>
             <el-table :data="getFileListByType('BUYER_BANK_SLIP')" border size="mini" class="attachment-table">
-              <el-table-column prop="fileName" label="文件名称" min-width="240" show-overflow-tooltip></el-table-column>
+              <el-table-column prop="fileName" label="文件名称" min-width="205" show-overflow-tooltip></el-table-column>
               <el-table-column label="上传时间" width="170" align="center">
                 <template slot-scope="scope">{{ formatDateTime(scope.row.createTime) }}</template>
               </el-table-column>
@@ -767,7 +767,7 @@
               </el-button>
             </div>
             <el-table :data="getFileListByType('FUNDER_PAYMENT_PROOF')" border size="mini" class="attachment-table">
-              <el-table-column prop="fileName" label="文件名称" min-width="240" show-overflow-tooltip></el-table-column>
+              <el-table-column prop="fileName" label="文件名称" min-width="205" show-overflow-tooltip></el-table-column>
               <el-table-column label="上传时间" width="170" align="center">
                 <template slot-scope="scope">{{ formatDateTime(scope.row.createTime) }}</template>
               </el-table-column>
@@ -1331,7 +1331,7 @@
                       <template slot-scope="itemScope">{{ saleProductDisplayName(itemScope.row) }}</template>
                     </el-table-column>
                     <el-table-column prop="containerNo" label="柜号" width="130" show-overflow-tooltip></el-table-column>
-                    <el-table-column prop="factoryNo" label="厂号" width="100" show-overflow-tooltip></el-table-column>
+                    <el-table-column prop="factoryNo" label="厂号" width="80" show-overflow-tooltip></el-table-column>
                     <el-table-column label="实际箱数" width="100" align="right">
                       <template slot-scope="itemScope">{{ formatBoxes(itemScope.row.shippedQty) }}</template>
                     </el-table-column>
@@ -1649,7 +1649,7 @@
               <span class="sub-title-tip">用于存档司机驾驶证、身份证等出库相关附件，不做OCR识别。</span>
             </div>
             <el-table :data="getFileListByType('OUTBOUND_ATTACHMENT')" border size="mini" class="attachment-table">
-              <el-table-column prop="fileName" label="文件名称" min-width="240" show-overflow-tooltip></el-table-column>
+              <el-table-column prop="fileName" label="文件名称" min-width="205" show-overflow-tooltip></el-table-column>
               <el-table-column label="上传时间" width="170" align="center">
                 <template slot-scope="scope">{{ formatDateTime(scope.row.createTime) }}</template>
               </el-table-column>

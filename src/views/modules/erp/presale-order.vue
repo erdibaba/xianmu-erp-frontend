@@ -27,7 +27,7 @@
 
     <el-table :data="dataList" border stripe v-loading="dataListLoading" style="margin-top: 15px;">
       <el-table-column prop="orderNo" label="预销售单号" min-width="150" align="center"></el-table-column>
-      <el-table-column prop="sellerContractNo" label="合同号" min-width="160"></el-table-column>
+      <el-table-column prop="sellerContractNo" label="合同号" width="155" show-overflow-tooltip></el-table-column>
       <el-table-column prop="businessEntityName" label="业务归属主体" min-width="190" show-overflow-tooltip></el-table-column>
       <el-table-column prop="customerReference" label="采购方" min-width="200"></el-table-column>
       <el-table-column prop="brandName" label="品牌方" min-width="180"></el-table-column>

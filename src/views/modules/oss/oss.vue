@@ -36,8 +36,8 @@
         prop="createDate"
         header-align="center"
         align="center"
-        width="180"
-        label="创建时间">
+        width="160"
+        label="创建时间" show-overflow-tooltip>
       </el-table-column>
       <el-table-column
         fixed="right"

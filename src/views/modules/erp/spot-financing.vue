@@ -18,7 +18,7 @@
 
     <el-table :data="dataList" border stripe v-loading="dataListLoading">
       <el-table-column prop="financingNo" label="融资单号" min-width="190"></el-table-column>
-      <el-table-column prop="confirmContractNo" label="确认函合同号" min-width="160"></el-table-column>
+      <el-table-column prop="confirmContractNo" label="确认函合同号" width="155" show-overflow-tooltip></el-table-column>
       <el-table-column prop="funderName" label="资方" min-width="190" show-overflow-tooltip></el-table-column>
       <el-table-column prop="paymentDate" label="来款日期" width="120" align="center"></el-table-column>
       <el-table-column label="库存货值参考" width="150" align="right"><template slot-scope="scope">{{ money(scope.row.referenceStockValue) }}</template></el-table-column>
@@ -111,8 +111,8 @@
           <span>分摊合计 {{ money(allocationTotal) }}，差额 {{ money(allocationDiff) }}</span>
         </div>
         <el-table :data="contractAllocations" border size="small" max-height="220" empty-text="请先选择确认函合同">
-          <el-table-column prop="confirmContractNo" label="确认函合同号" min-width="180"></el-table-column>
-          <el-table-column label="所选库存参考货值" width="180" align="right"><template slot-scope="scope">{{ contractMissingPrice(scope.row.confirmId) ? '采购价未匹配' : money(scope.row.referenceStockValue) }}</template></el-table-column>
+          <el-table-column prop="confirmContractNo" label="确认函合同号" width="155" show-overflow-tooltip></el-table-column>
+          <el-table-column label="所选库存参考货值" width="145" align="right" show-overflow-tooltip><template slot-scope="scope">{{ contractMissingPrice(scope.row.confirmId) ? '采购价未匹配' : money(scope.row.referenceStockValue) }}</template></el-table-column>
           <el-table-column label="分摊融资本金" width="210">
             <template slot-scope="scope"><el-input-number v-model="scope.row.allocatedPrincipal" :min="0" :precision="2" :controls="false" size="small" style="width:175px" @change="allocationChange(scope.$index)"></el-input-number></template>
           </el-table-column>
@@ -189,7 +189,7 @@
       <el-alert v-if="detailData.overReferenceFlag === 1" title="确认融资本金超过所选库存采购货值，确认时已按业务要求允许通过。" type="error" :closable="false" style="margin:16px 0"></el-alert>
       <el-table key="financing-detail-contracts" :data="detailData.contractList || []" border size="small" height="320" style="margin-top:16px">
         <el-table-column prop="lineNo" label="序号" width="60" align="center"></el-table-column>
-        <el-table-column prop="confirmContractNo" label="确认函合同号" min-width="170"></el-table-column>
+        <el-table-column prop="confirmContractNo" label="确认函合同号" width="155" show-overflow-tooltip></el-table-column>
         <el-table-column label="参考货值" width="140" align="right"><template slot-scope="scope">{{ money(scope.row.referenceStockValue) }}</template></el-table-column>
         <el-table-column label="分摊本金" width="140" align="right"><template slot-scope="scope">{{ money(scope.row.allocatedPrincipal) }}</template></el-table-column>
         <el-table-column prop="loanNo" label="贷款编号" min-width="185"></el-table-column>

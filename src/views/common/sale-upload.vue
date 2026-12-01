@@ -29,7 +29,7 @@
         <div slot="header">产品明细</div>
         <el-table class="desktop-table" :data="displayItems" border size="mini">
           <el-table-column type="index" label="序号" width="60" align="center"></el-table-column>
-          <el-table-column prop="productCode" label="产品编码" min-width="120"></el-table-column>
+          <el-table-column prop="productCode" label="产品编码" width="110" show-overflow-tooltip></el-table-column>
           <el-table-column prop="productName" label="中文名称" min-width="140"></el-table-column>
           <el-table-column prop="productNameEn" label="英文名称" min-width="220" show-overflow-tooltip></el-table-column>
           <el-table-column prop="sourceContainerNo" label="柜号" min-width="120"></el-table-column>

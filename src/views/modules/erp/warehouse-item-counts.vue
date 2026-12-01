@@ -6,7 +6,7 @@
       <p>同仓同柜填写一次，冷冻仓储、冷藏仓储及分色费共用；请按本次实际计费品数确认，不随剩余库存变化。</p>
       <el-table :data="requiredRows" border max-height="620" size="small">
         <el-table-column prop="warehouseName" label="计费仓库" min-width="200"></el-table-column>
-        <el-table-column prop="containerNo" label="柜号" min-width="160"></el-table-column>
+        <el-table-column prop="containerNo" label="柜号" width="130" show-overflow-tooltip></el-table-column>
         <el-table-column label="本次计费品数（必填）" min-width="190"><template slot-scope="scope">
           <el-input :value="values[scope.row.key]" :disabled="disabled" placeholder="手动填写正整数" @input="change(scope.row, $event)"></el-input>
         </template></el-table-column>

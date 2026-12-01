@@ -40,7 +40,7 @@
       </el-table-column>
       <el-table-column prop="batchNo" label="出库批次号" min-width="145"></el-table-column>
       <el-table-column prop="outboundDate" label="出库批次日期" width="120"></el-table-column>
-      <el-table-column prop="saleOrderNo" label="销售单号" min-width="155"></el-table-column>
+      <el-table-column prop="saleOrderNo" label="销售单号" width="155" show-overflow-tooltip></el-table-column>
       <el-table-column prop="confirmContractNos" label="确认函合同号" min-width="170" show-overflow-tooltip></el-table-column>
       <el-table-column prop="ownershipName" label="货权" min-width="170" show-overflow-tooltip></el-table-column>
       <el-table-column v-if="stage !== '0'" prop="settlementDate" label="结算日" width="115"></el-table-column>
@@ -100,7 +100,7 @@
               <el-table-column type="expand">
                 <template slot-scope="scope">
                   <el-table :data="scope.row.details" border size="mini">
-                    <el-table-column prop="batchNo" label="出库批次号" min-width="150"></el-table-column>
+                    <el-table-column prop="batchNo" label="出库批次号" width="150" show-overflow-tooltip></el-table-column>
                     <el-table-column prop="contract" label="ERP 确认函" min-width="180"></el-table-column>
                     <el-table-column prop="factory" label="ERP 厂号" width="90"></el-table-column>
                     <el-table-column prop="boxes" label="结算箱数" width="105"></el-table-column>
@@ -110,7 +110,7 @@
                 </template>
               </el-table-column>
               <el-table-column label="Excel 行" width="90"><template slot-scope="scope">{{ scope.row.rows.join('、') }}</template></el-table-column>
-              <el-table-column prop="contract" label="外商合同号" min-width="160" show-overflow-tooltip></el-table-column>
+              <el-table-column prop="contract" label="外商合同号" width="155" show-overflow-tooltip></el-table-column>
               <el-table-column label="涉及出库批次号" min-width="185" show-overflow-tooltip><template slot-scope="scope">{{ involvedBatchNos(scope.row.details) }}</template></el-table-column>
               <el-table-column prop="container" label="柜号" width="126"></el-table-column>
               <el-table-column prop="factory" label="厂号" width="85"></el-table-column>
@@ -176,7 +176,7 @@
         <el-table-column type="expand">
           <template slot-scope="scope">
             <el-table :data="scope.row.allocations" border size="mini">
-              <el-table-column prop="confirmContractNo" label="确认函合同号" min-width="160"></el-table-column>
+              <el-table-column prop="confirmContractNo" label="确认函合同号" width="155" show-overflow-tooltip></el-table-column>
               <el-table-column label="剩余应付" width="125"><template slot-scope="item">{{ amount(item.row.remainingPaymentAmount) }}</template></el-table-column>
               <el-table-column label="本次分摊" width="155"><template slot-scope="item"><el-input-number v-model="item.row.paymentAmount" size="mini" :min="0" :max="Number(item.row.remainingPaymentAmount)" :precision="2" :controls="false" @change="applyPayment(item.row)"></el-input-number></template></el-table-column>
               <el-table-column label="本次还本" width="155"><template slot-scope="item"><el-input-number v-model="item.row.principalAmount" :disabled="item.row.expectedDepositAmount != null" size="mini" :min="0" :precision="2" :controls="false" @change="syncFee(item.row)"></el-input-number></template></el-table-column>
@@ -185,7 +185,7 @@
             </el-table>
           </template>
         </el-table-column>
-        <el-table-column prop="batchNo" label="出库批次号" min-width="150"></el-table-column>
+        <el-table-column prop="batchNo" label="出库批次号" width="150" show-overflow-tooltip></el-table-column>
         <el-table-column label="应付金额" width="120"><template slot-scope="scope">{{ amount(scope.row.expected) }}</template></el-table-column>
         <el-table-column label="已付金额" width="120"><template slot-scope="scope">{{ amount(scope.row.paid) }}</template></el-table-column>
         <el-table-column label="剩余应付" width="120"><template slot-scope="scope">{{ amount(scope.row.remaining) }}</template></el-table-column>

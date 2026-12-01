@@ -18,11 +18,11 @@
         <el-table-column label="销售价（元/KG）" width="150"><template slot-scope="scope"><el-input-number v-model="scope.row.transferPriceKg" :controls="false" :min="0" :precision="2" size="mini" style="width:100%"></el-input-number></template></el-table-column>
         <el-table-column label="定量（KG/箱）" width="135" align="right"><template slot-scope="scope">{{ numberText(scope.row.packingUnitWeightKg, 2) }}</template></el-table-column>
         <el-table-column label="是否扫码" width="140"><template slot-scope="scope"><el-select v-model="scope.row.includeCodeScanFee" clearable size="mini" placeholder="按现货规则"><el-option label="有" :value="1"></el-option><el-option label="无" :value="0"></el-option></el-select></template></el-table-column>
-        <el-table-column prop="confirmContractNo" label="确认函合同号" min-width="160" show-overflow-tooltip></el-table-column>
-        <el-table-column prop="sourceContainerNo" label="柜号" min-width="140" show-overflow-tooltip></el-table-column>
+        <el-table-column prop="confirmContractNo" label="确认函合同号" width="155" show-overflow-tooltip></el-table-column>
+        <el-table-column prop="sourceContainerNo" label="柜号" width="130" show-overflow-tooltip></el-table-column>
         <el-table-column prop="warehouseName" label="仓库" min-width="150" show-overflow-tooltip></el-table-column>
         <el-table-column prop="ownershipName" label="货权" min-width="140" show-overflow-tooltip></el-table-column>
-        <el-table-column prop="contractFactoryNo" label="厂号" width="110" show-overflow-tooltip></el-table-column>
+        <el-table-column prop="contractFactoryNo" label="厂号" width="80" show-overflow-tooltip></el-table-column>
         <el-table-column prop="temperatureZone" label="温区" width="90"></el-table-column>
         <el-table-column label="生产日期" width="120"><template slot-scope="scope">{{ dateText(scope.row.productionDate) }}</template></el-table-column>
         <el-table-column label="过期日期" width="120"><template slot-scope="scope">{{ dateText(scope.row.expiryDate) }}</template></el-table-column>

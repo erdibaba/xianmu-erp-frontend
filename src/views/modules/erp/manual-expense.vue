@@ -68,7 +68,7 @@
       <el-table-column type="selection" width="50" align="center" header-align="center"></el-table-column>
       <el-table-column type="index" label="序号" width="70" align="center" header-align="center"></el-table-column>
       <el-table-column prop="expenseNo" label="费用编号" min-width="170" show-overflow-tooltip></el-table-column>
-      <el-table-column prop="contractNo" label="确认函合同号" min-width="160" show-overflow-tooltip></el-table-column>
+      <el-table-column prop="contractNo" label="确认函合同号" width="155" show-overflow-tooltip></el-table-column>
       <el-table-column prop="expenseDate" label="费用日期" width="120" align="center" header-align="center">
         <template slot-scope="scope">{{ dateText(scope.row.expenseDate) }}</template>
       </el-table-column>
@@ -187,7 +187,7 @@
             <el-form-item label="已归档附件">
               <el-table :data="dataForm.fileList || []" border size="mini" max-height="180">
                 <el-table-column type="index" label="序号" width="55" align="center"></el-table-column>
-                <el-table-column prop="fileName" label="文件名" min-width="260" show-overflow-tooltip></el-table-column>
+                <el-table-column prop="fileName" label="文件名" min-width="205" show-overflow-tooltip></el-table-column>
                 <el-table-column prop="createTime" label="上传时间" width="160" align="center"></el-table-column>
                 <el-table-column label="操作" width="120" align="center">
                   <template slot-scope="scope">

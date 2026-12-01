@@ -9,7 +9,7 @@
       </el-form-item>
     </el-form>
     <el-table :data="dataList" border stripe v-loading="dataListLoading" empty-text="暂无匹配的确认函合同">
-      <el-table-column prop="contractNo" label="确认函合同号" min-width="180"></el-table-column>
+      <el-table-column prop="contractNo" label="确认函合同号" width="155" show-overflow-tooltip></el-table-column>
       <el-table-column label="下载" width="130" align="center">
         <template slot-scope="scope">
           <el-button v-if="isAuth('erp:contract-documents:download')" type="text" :loading="!!downloading[scope.row.id]" :disabled="!!downloading[scope.row.id]" @click="downloadHandle(scope.row)">打包下载</el-button>

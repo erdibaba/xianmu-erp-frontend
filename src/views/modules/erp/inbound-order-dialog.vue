@@ -294,7 +294,7 @@
           <el-table-column label="实收重量KG" width="150">
             <template slot-scope="scope"><el-input-number v-model="scope.row.actualWeightKg" :disabled="readonly" :controls="false" :precision="6" :min="0" size="mini" style="width:100%;"></el-input-number></template>
           </el-table-column>
-          <el-table-column prop="factoryNo" label="厂号" width="100" show-overflow-tooltip></el-table-column>
+          <el-table-column prop="factoryNo" label="厂号" width="80" show-overflow-tooltip></el-table-column>
           <el-table-column label="报损重量(KG)" width="120" align="right">
             <template slot-scope="scope">{{ formatDamageWeight(scope.row.damageWeightKg) }}</template>
           </el-table-column>
@@ -415,7 +415,7 @@
         <el-table-column label="金额" width="110" align="right">
           <template slot-scope="scope">{{ formatMoney(scope.row.totalAmount) }}</template>
         </el-table-column>
-        <el-table-column prop="remark" label="备注" min-width="220" show-overflow-tooltip></el-table-column>
+        <el-table-column prop="remark" label="备注" min-width="185" show-overflow-tooltip></el-table-column>
       </el-table>
       <span slot="footer" class="dialog-footer">
         <el-button @click="expenseDialogVisible = false">关闭</el-button>

@@ -57,12 +57,12 @@
 
     <el-table :data="dataList" border stripe v-loading="dataListLoading" height="640">
       <el-table-column type="index" :index="dataRowIndex" label="序号" width="60" align="center" header-align="center"></el-table-column>
-      <el-table-column prop="productCode" label="产品编码" min-width="110" align="center" header-align="center"></el-table-column>
+      <el-table-column prop="productCode" label="产品编码" width="110" align="center" header-align="center" show-overflow-tooltip></el-table-column>
       <el-table-column prop="contractNo" label="确认函合同号" min-width="150" show-overflow-tooltip></el-table-column>
       <el-table-column prop="productName" label="中文名称" min-width="170" show-overflow-tooltip></el-table-column>
       <el-table-column prop="productNameEn" label="英文名称" min-width="220" show-overflow-tooltip></el-table-column>
       <el-table-column prop="ownershipName" label="货权" min-width="170" show-overflow-tooltip></el-table-column>
-      <el-table-column prop="factoryNo" label="厂号" width="100" align="center" header-align="center"></el-table-column>
+      <el-table-column prop="factoryNo" label="厂号" width="80" align="center" header-align="center" show-overflow-tooltip></el-table-column>
       <el-table-column prop="availableBoxes" label="可售箱数" width="100" align="right" header-align="center"></el-table-column>
       <el-table-column prop="availableWeightKg" label="可售重量(KG)" width="125" align="right" header-align="center">
         <template slot-scope="scope">{{ numberText(scope.row.availableWeightKg, 2) }}</template>
@@ -146,9 +146,9 @@
         <el-table-column prop="costType" label="费用类型" width="120" show-overflow-tooltip></el-table-column>
         <el-table-column prop="costName" label="费用名称" width="170" show-overflow-tooltip></el-table-column>
         <el-table-column prop="sourceNo" label="来源单号" width="170" show-overflow-tooltip></el-table-column>
-        <el-table-column prop="contractNo" label="合同号" width="170" show-overflow-tooltip></el-table-column>
+        <el-table-column prop="contractNo" label="合同号" width="155" show-overflow-tooltip></el-table-column>
         <el-table-column prop="containerNo" label="柜号" width="140" show-overflow-tooltip></el-table-column>
-        <el-table-column prop="factoryNo" label="厂号" width="100" align="center" header-align="center"></el-table-column>
+        <el-table-column prop="factoryNo" label="厂号" width="80" align="center" header-align="center" show-overflow-tooltip></el-table-column>
         <el-table-column label="生产日期" width="115" align="center" header-align="center">
           <template slot-scope="scope">{{ dateText(scope.row.productionDate) }}</template>
         </el-table-column>
@@ -204,12 +204,12 @@
         <el-table :data="snapshotList" border stripe v-loading="snapshotLoading" height="640">
           <el-table-column type="index" :index="snapshotRowIndex" label="序号" width="60" align="center"></el-table-column>
           <el-table-column prop="snapshotDate" label="估值日期" width="110" align="center"></el-table-column>
-          <el-table-column prop="productCode" label="产品编码" min-width="110" align="center"></el-table-column>
+          <el-table-column prop="productCode" label="产品编码" width="110" align="center" show-overflow-tooltip></el-table-column>
           <el-table-column prop="contractNo" label="确认函合同号" min-width="150" show-overflow-tooltip></el-table-column>
           <el-table-column prop="productName" label="中文名称" min-width="170" show-overflow-tooltip></el-table-column>
           <el-table-column prop="productNameEn" label="英文名称" min-width="220" show-overflow-tooltip></el-table-column>
           <el-table-column prop="ownershipName" label="货权" min-width="170" show-overflow-tooltip></el-table-column>
-          <el-table-column prop="factoryNo" label="厂号" width="100" align="center"></el-table-column>
+          <el-table-column prop="factoryNo" label="厂号" width="80" align="center" show-overflow-tooltip></el-table-column>
           <el-table-column prop="availableBoxes" label="可售箱数" width="100" align="right"></el-table-column>
           <el-table-column label="可售重量(KG)" width="125" align="right">
             <template slot-scope="scope">{{ numberText(scope.row.availableWeightKg, 2) }}</template>

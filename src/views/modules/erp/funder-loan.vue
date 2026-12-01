@@ -35,8 +35,8 @@
         <template slot-scope="scope"><el-tag :type="scope.row.status === 1 ? 'success' : 'warning'" size="small">{{ scope.row.status === 1 ? '还款完成' : '待还款' }}</el-tag></template>
       </el-table-column>
       <el-table-column prop="funderName" label="资方" min-width="190" show-overflow-tooltip></el-table-column>
-      <el-table-column prop="sellerContractNo" label="预售合同号" min-width="160"></el-table-column>
-      <el-table-column prop="confirmContractNo" label="确认函合同号" min-width="160"></el-table-column>
+      <el-table-column prop="sellerContractNo" label="预售合同号" width="155" show-overflow-tooltip></el-table-column>
+      <el-table-column prop="confirmContractNo" label="确认函合同号" width="155" show-overflow-tooltip></el-table-column>
       <el-table-column prop="currentOwnershipName" label="当前货权" min-width="160" show-overflow-tooltip></el-table-column>
       <el-table-column prop="loanDate" label="首次打款日期" width="120" align="center"></el-table-column>
       <el-table-column prop="currentDueDate" label="当前到期日" width="120" align="center"></el-table-column>
@@ -244,7 +244,7 @@
           <el-table-column prop="productCode" label="产品编码" width="110"></el-table-column>
           <el-table-column prop="marketCirculationName" label="市场流通名称" min-width="170" show-overflow-tooltip></el-table-column>
           <el-table-column prop="sourceWarehouseName" label="来源仓库" min-width="160" show-overflow-tooltip></el-table-column>
-          <el-table-column prop="containerNo" label="柜号" min-width="135"></el-table-column>
+          <el-table-column prop="containerNo" label="柜号" width="130" show-overflow-tooltip></el-table-column>
           <el-table-column prop="factoryNo" label="厂号" width="90"></el-table-column>
           <el-table-column prop="productionDate" label="生产日期" width="115"></el-table-column>
           <el-table-column prop="expiryDate" label="过期日期" width="115"></el-table-column>
@@ -253,7 +253,7 @@
           <el-table-column label="本次赎回箱数" width="140"><template slot-scope="scope"><el-input-number v-model="scope.row.redeemBoxes" :min="0" :max="Number(scope.row.redeemableBoxes || 0)" :precision="3" :step="0.001" :controls="false" size="small" style="width:115px" @change="partialBoxesChanged(scope.row)"></el-input-number></template></el-table-column>
           <el-table-column v-if="partialAverageBoxBilling" label="结算箱数" width="150"><template slot-scope="scope"><el-input v-model="scope.row.settlementBoxes" placeholder="必填：0或正整数" inputmode="numeric" size="small" @change="partialSettlementBoxesChanged(scope.row)"></el-input></template></el-table-column>
           <el-table-column label="实际赎回重量KG" width="155"><template slot-scope="scope"><el-input-number v-model="scope.row.redeemWeightKg" :min="0" :max="Number(scope.row.redeemableWeightKg || 0)" :precision="6" :controls="false" size="small" style="width:130px"></el-input-number></template></el-table-column>
-          <el-table-column label="资方计费重量KG" width="180" align="right"><template slot-scope="scope">{{ partialFeeWeightText(scope.row) }}</template></el-table-column>
+          <el-table-column label="资方计费重量KG" width="150" align="right" show-overflow-tooltip><template slot-scope="scope">{{ partialFeeWeightText(scope.row) }}</template></el-table-column>
           <el-table-column v-if="partialRedemptionForm.ruleType === 'YUEXIU' || partialRedemptionForm.ruleType === 'WANXIANG'" label="确认函计费原行" width="370"><template slot-scope="scope"><billing-line-select :row="scope.row" :readonly="partialHistoryOnly" @change="calculatePartialRedemption"></billing-line-select></template></el-table-column>
           <el-table-column v-if="partialSecondaryRule" label="二融进货价" width="125"><template slot-scope="scope">{{ partialSecondaryValue(scope.row, 'refinancingPrice') }}</template></el-table-column>
           <el-table-column v-if="partialChaoyue" label="产品二融单价" width="140"><template slot-scope="scope">{{ partialChaoyueValue(scope.row, 'refinancingUnitPrice') }}</template></el-table-column>
@@ -302,7 +302,7 @@
         <div class="partial-section-title history-title">历史部分赎回</div>
         <el-table v-loading="partialHistoryLoading" :data="partialHistoryList" border height="360" class="partial-history-table">
           <el-table-column prop="redemptionNo" label="赎回单号" min-width="170"></el-table-column>
-          <el-table-column prop="createTime" label="创建时间" width="180"></el-table-column>
+          <el-table-column prop="createTime" label="创建时间" width="160" show-overflow-tooltip></el-table-column>
           <el-table-column prop="createUserName" label="创建人" width="120" show-overflow-tooltip></el-table-column>
           <el-table-column prop="settlementDate" label="结算日期" width="115"></el-table-column>
           <el-table-column prop="targetWarehouseName" label="赎回后仓库" min-width="150"></el-table-column>
@@ -404,7 +404,7 @@
         <el-table-column label="赎回箱数" width="100" align="right"><template slot-scope="scope">{{ boxText(scope.row.redeemBoxes) }}</template></el-table-column>
         <el-table-column label="实际赎回重量KG" width="140" align="right"><template slot-scope="scope">{{ number6(scope.row.redeemWeightKg) }}</template></el-table-column>
           <el-table-column label="结算箱数" width="120" align="right"><template slot-scope="scope">{{ scope.row.settlementBoxes == null ? '历史未记录' : scope.row.settlementBoxes }}</template></el-table-column>
-          <el-table-column label="资方计费重量KG" width="185" align="right"><template slot-scope="scope">{{ scope.row.feeWeight == null ? '历史口径：实际重量' : String(scope.row.feeWeight) }}</template></el-table-column>
+          <el-table-column label="资方计费重量KG" width="150" align="right" show-overflow-tooltip><template slot-scope="scope">{{ scope.row.feeWeight == null ? '历史口径：实际重量' : String(scope.row.feeWeight) }}</template></el-table-column>
           <el-table-column label="确认函计费原行" width="370"><template slot-scope="scope"><billing-line-select :row="scope.row" readonly></billing-line-select></template></el-table-column>
         <el-table-column label="赎回前货权" min-width="150" show-overflow-tooltip><template slot-scope="scope">{{ scope.row.ownershipName || scope.row.sourceOwnershipName || '-' }}</template></el-table-column>
         <el-table-column prop="targetWarehouseName" label="赎回后仓库" min-width="145" show-overflow-tooltip></el-table-column>

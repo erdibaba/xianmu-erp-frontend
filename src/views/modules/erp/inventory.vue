@@ -57,11 +57,11 @@
 
         <el-table :data="spotList" border stripe v-loading="spotLoading" height="620">
           <el-table-column type="index" :index="index => pagedRowIndex('spot', index)" label="序号" width="60" align="center" header-align="center"></el-table-column>
-          <el-table-column prop="productCode" label="产品编码" min-width="110" align="center" header-align="center"></el-table-column>
+          <el-table-column prop="productCode" label="产品编码" width="110" align="center" header-align="center" show-overflow-tooltip></el-table-column>
           <el-table-column prop="productName" label="中文名称" min-width="170" show-overflow-tooltip></el-table-column>
           <el-table-column prop="productNameEn" label="英文名称" min-width="220" show-overflow-tooltip></el-table-column>
           <el-table-column prop="marketCirculationName" label="市场流通名称" min-width="180" show-overflow-tooltip></el-table-column>
-          <el-table-column prop="suggestedSalePriceText" label="建议销售价（元/KG）" min-width="170" show-overflow-tooltip><template slot-scope="scope"><span :class="{ 'suggested-sale-price': !!scope.row.suggestedSalePriceText }">{{ inventoryPriceText(scope.row) }}</span></template></el-table-column>
+          <el-table-column prop="suggestedSalePriceText" label="建议销售价（元/KG）" width="155" show-overflow-tooltip><template slot-scope="scope"><span :class="{ 'suggested-sale-price': !!scope.row.suggestedSalePriceText }">{{ inventoryPriceText(scope.row) }}</span></template></el-table-column>
           <el-table-column label="鲜转冻标识" width="150" align="center" header-align="center">
             <template slot-scope="scope">
               <el-tag v-if="isAllFreshToFrozen(scope.row)" size="small" type="danger">全部鲜转冻</el-tag>
@@ -199,10 +199,10 @@
           <el-table-column label="确认函合同号" min-width="170" show-overflow-tooltip>
             <template slot-scope="scope">{{ formatContractNos(scope.row) }}</template>
           </el-table-column>
-          <el-table-column prop="containerNo" label="柜号" min-width="130" show-overflow-tooltip></el-table-column>
-          <el-table-column prop="productCode" label="产品编码" min-width="110" align="center" header-align="center"></el-table-column>
+          <el-table-column prop="containerNo" label="柜号" width="130" show-overflow-tooltip></el-table-column>
+          <el-table-column prop="productCode" label="产品编码" width="110" align="center" header-align="center" show-overflow-tooltip></el-table-column>
           <el-table-column prop="marketCirculationName" label="市场流通名称" min-width="180" show-overflow-tooltip></el-table-column>
-          <el-table-column prop="suggestedSalePriceText" label="建议销售价（元/KG）" min-width="170" show-overflow-tooltip><template slot-scope="scope"><span :class="{ 'suggested-sale-price': !!scope.row.suggestedSalePriceText }">{{ inventoryPriceText(scope.row) }}</span></template></el-table-column>
+          <el-table-column prop="suggestedSalePriceText" label="建议销售价（元/KG）" width="155" show-overflow-tooltip><template slot-scope="scope"><span :class="{ 'suggested-sale-price': !!scope.row.suggestedSalePriceText }">{{ inventoryPriceText(scope.row) }}</span></template></el-table-column>
           <el-table-column prop="productName" label="中文名称" min-width="170" show-overflow-tooltip></el-table-column>
           <el-table-column prop="productNameEn" label="英文名称" min-width="220" show-overflow-tooltip></el-table-column>
           <el-table-column prop="businessEntityName" label="业务归属主体" min-width="180" show-overflow-tooltip></el-table-column>
@@ -330,7 +330,7 @@
 
         <el-table :data="weightedCostList" border stripe v-loading="weightedCostLoading" height="620">
           <el-table-column type="index" :index="index => pagedRowIndex('weightedCost', index)" label="序号" width="60" align="center" header-align="center"></el-table-column>
-          <el-table-column prop="productCode" label="产品编码" min-width="110" align="center" header-align="center"></el-table-column>
+          <el-table-column prop="productCode" label="产品编码" width="110" align="center" header-align="center" show-overflow-tooltip></el-table-column>
           <el-table-column prop="productName" label="中文名称" min-width="170" show-overflow-tooltip></el-table-column>
           <el-table-column prop="marketCirculationName" label="市场流通名称" min-width="180" show-overflow-tooltip></el-table-column>
           <el-table-column prop="productNameEn" label="英文名称" min-width="220" show-overflow-tooltip></el-table-column>
@@ -423,7 +423,7 @@
 
         <el-table :data="futuresList" border stripe v-loading="futuresLoading" height="620">
           <el-table-column type="index" :index="index => pagedRowIndex('futures', index)" label="序号" width="60" align="center" header-align="center"></el-table-column>
-          <el-table-column prop="productCode" label="产品编码" min-width="110" align="center" header-align="center"></el-table-column>
+          <el-table-column prop="productCode" label="产品编码" width="110" align="center" header-align="center" show-overflow-tooltip></el-table-column>
           <el-table-column prop="productName" label="中文名称" min-width="170" show-overflow-tooltip></el-table-column>
           <el-table-column prop="productNameEn" label="英文名称" min-width="220" show-overflow-tooltip></el-table-column>
           <el-table-column prop="marketCirculationName" label="市场流通名称" min-width="180" show-overflow-tooltip></el-table-column>
@@ -546,8 +546,8 @@
           <el-table-column prop="contractNo" label="合同号" min-width="140" show-overflow-tooltip></el-table-column>
           <el-table-column prop="customerName" label="客户" min-width="160" show-overflow-tooltip></el-table-column>
           <el-table-column prop="warehouseName" label="仓库" min-width="140" show-overflow-tooltip></el-table-column>
-          <el-table-column prop="containerNo" label="柜号" min-width="130" show-overflow-tooltip></el-table-column>
-          <el-table-column prop="factoryNo" label="厂号" width="100" align="center" header-align="center"></el-table-column>
+          <el-table-column prop="containerNo" label="柜号" width="130" show-overflow-tooltip></el-table-column>
+          <el-table-column prop="factoryNo" label="厂号" width="80" align="center" header-align="center" show-overflow-tooltip></el-table-column>
           <el-table-column prop="productCode" label="产品编码" width="110" align="center" header-align="center"></el-table-column>
           <el-table-column prop="productName" label="中文名称" min-width="170" show-overflow-tooltip></el-table-column>
           <el-table-column prop="productNameEn" label="英文名称" min-width="220" show-overflow-tooltip></el-table-column>
@@ -585,8 +585,8 @@
         <el-table-column type="index" label="序号" width="60" align="center" header-align="center"></el-table-column>
         <template v-if="currentBatchType === 'spot'">
           <el-table-column prop="warehouseName" label="仓库" min-width="140" show-overflow-tooltip></el-table-column>
-          <el-table-column prop="containerNo" label="柜号" min-width="130" show-overflow-tooltip></el-table-column>
-          <el-table-column prop="factoryNo" label="厂号" width="100" align="center" header-align="center"></el-table-column>
+          <el-table-column prop="containerNo" label="柜号" width="130" show-overflow-tooltip></el-table-column>
+          <el-table-column prop="factoryNo" label="厂号" width="80" align="center" header-align="center" show-overflow-tooltip></el-table-column>
           <el-table-column prop="businessEntityName" label="业务归属主体" min-width="180" show-overflow-tooltip></el-table-column>
           <el-table-column prop="ownershipName" label="货权" min-width="170" show-overflow-tooltip></el-table-column>
           <el-table-column prop="contractNo" label="合同号" min-width="140" show-overflow-tooltip></el-table-column>
@@ -597,7 +597,7 @@
               <el-tag v-if="scope.row.freshToFrozenFlag" size="small" type="danger">鲜转冻</el-tag>
             </template>
           </el-table-column>
-          <el-table-column prop="skuCode" label="SKU" min-width="170" show-overflow-tooltip></el-table-column>
+          <el-table-column prop="skuCode" label="SKU" width="110" show-overflow-tooltip></el-table-column>
           <el-table-column prop="inboundDate" label="入库时间" width="115" align="center" header-align="center">
             <template slot-scope="scope">{{ formatDate(scope.row.inboundDate) }}</template>
           </el-table-column>
@@ -605,8 +605,8 @@
         <template v-else>
           <el-table-column prop="presaleOrderNo" label="预销售单" min-width="150" show-overflow-tooltip></el-table-column>
           <el-table-column prop="contractNo" label="合同号" min-width="140" show-overflow-tooltip></el-table-column>
-          <el-table-column prop="containerNo" label="柜号" min-width="130" show-overflow-tooltip></el-table-column>
-          <el-table-column prop="factoryNo" label="厂号" width="100" align="center" header-align="center"></el-table-column>
+          <el-table-column prop="containerNo" label="柜号" width="130" show-overflow-tooltip></el-table-column>
+          <el-table-column prop="factoryNo" label="厂号" width="80" align="center" header-align="center" show-overflow-tooltip></el-table-column>
           <el-table-column prop="businessEntityName" label="业务归属主体" min-width="180" show-overflow-tooltip></el-table-column>
           <el-table-column prop="ownershipName" label="货权" min-width="170" show-overflow-tooltip></el-table-column>
           <el-table-column prop="customerReference" label="采购方" min-width="160" show-overflow-tooltip></el-table-column>

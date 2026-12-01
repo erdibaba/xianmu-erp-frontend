@@ -14,9 +14,9 @@
 
     <el-table :data="dataList" border stripe v-loading="dataListLoading" @selection-change="selectionChangeHandle">
       <el-table-column type="selection" width="50" align="center" header-align="center"></el-table-column>
-      <el-table-column prop="productCode" label="产品编码" min-width="120" align="center" header-align="center"></el-table-column>
+      <el-table-column prop="productCode" label="产品编码" width="110" align="center" header-align="center" show-overflow-tooltip></el-table-column>
       <el-table-column prop="productName" label="产品名称" min-width="180" show-overflow-tooltip></el-table-column>
-      <el-table-column prop="productNameEn" label="英文名称" min-width="240" show-overflow-tooltip></el-table-column>
+      <el-table-column prop="productNameEn" label="英文名称" min-width="205" show-overflow-tooltip></el-table-column>
       <el-table-column prop="marketCirculationName" label="市场流通名称" min-width="180" show-overflow-tooltip></el-table-column>
       <el-table-column prop="productSpec" label="规格" min-width="120"></el-table-column>
       <el-table-column prop="unit" label="单位" width="80" align="center" header-align="center"></el-table-column>

@@ -67,7 +67,7 @@
       <el-table-column prop="brandName" label="品牌方" min-width="140" show-overflow-tooltip></el-table-column>
       <el-table-column prop="secondaryPartnerName" label="二批主体" min-width="140" show-overflow-tooltip></el-table-column>
       <el-table-column prop="funderName" label="资方" min-width="140" show-overflow-tooltip></el-table-column>
-      <el-table-column prop="contractNo" label="合同号" min-width="180" show-overflow-tooltip></el-table-column>
+      <el-table-column prop="contractNo" label="合同号" width="155" show-overflow-tooltip></el-table-column>
       <el-table-column label="业务类型" min-width="130" align="center" header-align="center">
         <template slot-scope="scope">{{ bizTypeLabel(scope.row.bizType) }}</template>
       </el-table-column>

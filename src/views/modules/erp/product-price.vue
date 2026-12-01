@@ -33,7 +33,7 @@
       <el-table-column label="产品" min-width="220" show-overflow-tooltip>
         <template slot-scope="scope">{{ productLabel(scope.row.productId) }}</template>
       </el-table-column>
-      <el-table-column label="单位" width="115" show-overflow-tooltip>
+      <el-table-column label="单位" width="85" show-overflow-tooltip>
         <template slot-scope="scope">{{ partnerLabel(scope.row.partnerId) || '通用价格' }}</template>
       </el-table-column>
       <el-table-column label="价格类型" width="100" align="center" header-align="center">

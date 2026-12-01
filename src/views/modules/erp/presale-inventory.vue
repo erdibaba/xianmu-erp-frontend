@@ -73,8 +73,8 @@
       <el-table-column label="下单日期" width="115" align="center">
         <template slot-scope="scope">{{ formatDate(scope.row.orderDate) }}</template>
       </el-table-column>
-      <el-table-column prop="productCodeText" label="产品编码" min-width="150" show-overflow-tooltip></el-table-column>
-      <el-table-column prop="marketCirculationName" label="市场流通名称" min-width="220" show-overflow-tooltip></el-table-column>
+      <el-table-column prop="productCodeText" label="产品编码" width="110" show-overflow-tooltip></el-table-column>
+      <el-table-column prop="marketCirculationName" label="市场流通名称" min-width="185" show-overflow-tooltip></el-table-column>
       <el-table-column label="预售重量(吨)" width="120" align="right">
         <template slot-scope="scope">{{ number(scope.row.presaleWeightTon, 4) }}</template>
       </el-table-column>
@@ -84,7 +84,7 @@
       <el-table-column label="已确认重量(KG)" width="135" align="right">
         <template slot-scope="scope">{{ number(scope.row.confirmedWeightKg, 2) }}</template>
       </el-table-column>
-      <el-table-column label="剩余预售重量(KG)" width="155" align="right">
+      <el-table-column label="剩余预售重量(KG)" width="140" align="right" show-overflow-tooltip>
         <template slot-scope="scope">
           <span :class="{ 'inventory-danger': Number(scope.row.remainingWeightKg || 0) < 0 }">
             {{ number(scope.row.remainingWeightKg, 2) }}

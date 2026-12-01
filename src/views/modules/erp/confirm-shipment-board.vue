@@ -62,7 +62,7 @@
                 <el-table :data="group.batches" border stripe height="470" size="small">
                   <el-table-column prop="batchNo" label="出库批次" min-width="140"></el-table-column>
                   <el-table-column prop="secondaryPartnerName" label="二批商" min-width="180" show-overflow-tooltip><template slot-scope="s">{{ (s.row.secondaryPartnerName || '').trim() || '—' }}</template></el-table-column>
-                  <el-table-column prop="saleOrderNo" label="销售单号" min-width="160"></el-table-column>
+                  <el-table-column prop="saleOrderNo" label="销售单号" width="155" show-overflow-tooltip></el-table-column>
                   <el-table-column prop="saleContractNo" label="销售合同号" min-width="160"></el-table-column>
                   <el-table-column prop="outboundDate" label="出库日期" width="115"></el-table-column>
                   <el-table-column label="实际箱数" width="105" align="right"><template slot-scope="s">{{ weight(s.row.outboundBoxes) }}</template></el-table-column>
@@ -77,7 +77,7 @@
                 <el-table-column prop="productCode" label="产品编码" width="110"></el-table-column>
                 <el-table-column prop="productName" label="产品名称" min-width="150" show-overflow-tooltip></el-table-column>
                 <el-table-column prop="marketCirculationName" label="市场流通名称" min-width="150" show-overflow-tooltip></el-table-column>
-                <el-table-column label="含税采购价（元/KG）" min-width="215" align="right" show-overflow-tooltip><template slot-scope="s">{{ purchasePriceText(s.row) }}</template></el-table-column>
+                <el-table-column label="含税采购价（元/KG）" width="150" align="right" show-overflow-tooltip><template slot-scope="s">{{ purchasePriceText(s.row) }}</template></el-table-column>
                 <el-table-column label="来源重量KG" width="130" align="right"><template slot-scope="s">{{ weight(s.row.totalWeight) }}</template></el-table-column>
                 <el-table-column label="净出库KG" width="120" align="right"><template slot-scope="s">{{ weight(s.row.outboundWeight) }}</template></el-table-column>
                 <el-table-column label="待入库KG" width="120" align="right"><template slot-scope="s">{{ weight(s.row.waitingWeight) }}</template></el-table-column>
@@ -90,7 +90,7 @@
                 <el-table-column prop="productCode" label="产品编码" width="110"></el-table-column>
                 <el-table-column prop="ownershipName" label="当前货权" min-width="190"></el-table-column>
                 <el-table-column prop="warehouseName" label="仓库" min-width="190"></el-table-column>
-                <el-table-column prop="factoryNo" label="厂号" width="95"></el-table-column>
+                <el-table-column prop="factoryNo" label="厂号" width="80" show-overflow-tooltip></el-table-column>
                 <el-table-column label="剩余箱数" width="110"><template slot-scope="s">{{ weight(s.row.remainingBoxes) }}</template></el-table-column>
                 <el-table-column label="剩余重量KG" width="130"><template slot-scope="s">{{ weight(s.row.remainingWeight) }}</template></el-table-column>
                 <el-table-column label="占用未出库KG" width="135"><template slot-scope="s">{{ weight(s.row.onSaleWeight) }}</template></el-table-column>

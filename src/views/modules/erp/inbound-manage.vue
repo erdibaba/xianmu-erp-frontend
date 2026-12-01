@@ -27,7 +27,7 @@
     </el-form>
 
     <el-table :data="dataList" border stripe v-loading="dataListLoading" style="margin-top: 15px;">
-      <el-table-column prop="contractNo" label="合同号" min-width="170"></el-table-column>
+      <el-table-column prop="contractNo" label="合同号" width="155" show-overflow-tooltip></el-table-column>
       <el-table-column prop="customerName" label="客户" min-width="180"></el-table-column>
       <el-table-column prop="brandName" label="品牌方" min-width="180"></el-table-column>
       <el-table-column label="入库日期" width="120" align="center">

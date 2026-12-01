@@ -43,7 +43,7 @@
       <div v-if="archiveRows.length" class="result-box">
         <el-table :data="archiveRows" border size="small" max-height="450">
           <el-table-column type="index" width="56" label="序号"></el-table-column>
-          <el-table-column prop="fileName" label="文件名称" min-width="230" show-overflow-tooltip></el-table-column>
+          <el-table-column prop="fileName" label="文件名称" min-width="205" show-overflow-tooltip></el-table-column>
           <el-table-column v-if="uploadType === 'customs'" label="识别毛重(KG)" width="145" align="right">
             <template slot-scope="scope">{{ scope.row.recognizedGrossWeight == null ? '未识别' : scope.row.recognizedGrossWeight }}</template>
           </el-table-column>

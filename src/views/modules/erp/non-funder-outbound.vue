@@ -25,17 +25,17 @@
 
     <outbound-sale-amount-note :rows="rows"></outbound-sale-amount-note>
     <el-table v-loading="loading" :data="rows" border stripe>
-      <el-table-column prop="batchNo" label="出库批次号" min-width="160" show-overflow-tooltip></el-table-column>
+      <el-table-column prop="batchNo" label="出库批次号" width="150" show-overflow-tooltip></el-table-column>
       <el-table-column prop="outboundDate" label="出库批次日期" width="115" align="center"></el-table-column>
       <el-table-column label="销售金额（元）" width="140" align="right" show-overflow-tooltip>
         <template slot-scope="scope"><outbound-sale-amount :row="scope.row"></outbound-sale-amount></template>
       </el-table-column>
-      <el-table-column prop="saleOrderNo" label="销售单号" min-width="170" show-overflow-tooltip></el-table-column>
+      <el-table-column prop="saleOrderNo" label="销售单号" width="155" show-overflow-tooltip></el-table-column>
       <el-table-column prop="confirmContractNos" label="确认函合同号" min-width="180" show-overflow-tooltip></el-table-column>
       <el-table-column prop="customerName" label="客户" min-width="180" show-overflow-tooltip></el-table-column>
       <el-table-column prop="secondaryPartnerSalesChannel" label="二批商销售渠道" min-width="150" show-overflow-tooltip></el-table-column>
       <el-table-column prop="ownershipName" label="货权" min-width="180" show-overflow-tooltip></el-table-column>
-      <el-table-column label="状态" width="140" align="center">
+      <el-table-column label="状态" width="130" align="center" show-overflow-tooltip>
         <template slot-scope="scope">
           <el-tag size="small" :type="status(scope.row.outboundBatchStatus).type">{{ status(scope.row.outboundBatchStatus).name }}</el-tag>
         </template>
@@ -71,7 +71,7 @@
             <el-table-column prop="productCode" label="产品编码" min-width="100"></el-table-column>
             <el-table-column prop="productName" label="品名" min-width="175" show-overflow-tooltip></el-table-column>
             <el-table-column prop="containerNo" label="柜号" min-width="125"></el-table-column>
-            <el-table-column prop="factoryNo" label="厂号" min-width="80"></el-table-column>
+            <el-table-column prop="factoryNo" label="厂号" width="80" show-overflow-tooltip></el-table-column>
             <el-table-column prop="warehouseName" label="仓库" min-width="145" show-overflow-tooltip></el-table-column>
             <el-table-column prop="ownershipName" label="货权" min-width="145" show-overflow-tooltip></el-table-column>
             <el-table-column label="箱数" min-width="85" align="right">
@@ -83,7 +83,7 @@
             <el-table-column label="含税采购价（元/KG）" min-width="145" align="right">
               <template slot-scope="scope">{{ price(scope.row.purchasePrice) }}</template>
             </el-table-column>
-            <el-table-column label="销售单价（元/KG）" min-width="146" align="right">
+            <el-table-column label="销售单价（元/KG）" width="145" align="right" show-overflow-tooltip>
               <template slot-scope="scope">{{ price(scope.row.salePrice) }}</template>
             </el-table-column>
             <el-table-column label="销售金额（元）" width="140" align="right" show-overflow-tooltip>
@@ -99,7 +99,7 @@
           </el-table>
           <h4>本批次按产品汇总</h4>
           <el-table :data="detail.productTotals" border stripe size="small" max-height="460">
-            <el-table-column prop="productCode" label="产品编码" min-width="125"></el-table-column>
+            <el-table-column prop="productCode" label="产品编码" width="110" show-overflow-tooltip></el-table-column>
             <el-table-column prop="productName" label="品名" min-width="220"></el-table-column>
             <el-table-column label="箱数" min-width="105" align="right"><template slot-scope="scope">{{ number(scope.row.boxes, 3) }}</template></el-table-column>
             <el-table-column label="重量（KG）" min-width="130" align="right"><template slot-scope="scope">{{ number(scope.row.weight, 3) }}</template></el-table-column>

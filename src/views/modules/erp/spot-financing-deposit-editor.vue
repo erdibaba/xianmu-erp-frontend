@@ -6,8 +6,8 @@
       <el-button size="small" type="primary" plain :disabled="disabled || busy || !contracts.length" @click="addPayment()">添加共用水单</el-button>
     </div>
     <el-table :data="contracts" border size="small" empty-text="请先选择融资合同">
-      <el-table-column prop="confirmContractNo" label="确认函合同号" min-width="160"></el-table-column>
-      <el-table-column label="本次登记保证金" width="160" align="right"><template slot-scope="scope">{{ money(contractTotal(scope.row.confirmId)) }}</template></el-table-column>
+      <el-table-column prop="confirmContractNo" label="确认函合同号" width="155" show-overflow-tooltip></el-table-column>
+      <el-table-column label="本次登记保证金" width="145" align="right" show-overflow-tooltip><template slot-scope="scope">{{ money(contractTotal(scope.row.confirmId)) }}</template></el-table-column>
       <el-table-column label="分别上传" width="150"><template slot-scope="scope"><el-button type="text" :disabled="disabled || busy" @click="addPayment(scope.row)">为此合同添加水单</el-button></template></el-table-column>
     </el-table>
     <div v-for="(payment, index) in value" :key="payment._key" class="deposit-payment">
