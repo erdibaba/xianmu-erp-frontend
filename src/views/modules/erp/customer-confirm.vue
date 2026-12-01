@@ -19,16 +19,28 @@
       <el-form-item>
         <el-button type="primary" @click="searchHandle()">查询</el-button>
         <el-button
-          v-if="!dataScopeReadonly && isAuth('erp:tradeorder:list')"
+          v-if="canExportConfirm"
           type="info"
           :loading="exportLoading"
           @click="exportHandle()">导出Excel</el-button>
+        <el-button v-if="canExportConfirm" plain icon="el-icon-document" @click="$refs.confirmExportTasks.open()">导出任务</el-button>
         <el-button
           v-if="!dataScopeReadonly && isAuth('erp:tradeorder:save')"
           type="success"
           @click="newConfirmHandle()">新建客户订单确认</el-button>
       </el-form-item>
     </el-form>
+
+    <sales-export-tasks
+      v-if="canExportConfirm"
+      ref="confirmExportTasks"
+      endpoint="/erp/presale/confirm-export/jobs"
+      title="客户订单确认导出任务"
+      file-name="客户订单确认.xlsx"
+      description="包含确认函产品明细和确认函汇总，按提交时的查询条件导出全部匹配记录，不限当前页。"
+      empty-text="暂无任务，点击“导出Excel”开始生成。"
+      show-keyword
+      @submitting="exportLoading = $event" />
 
     <el-table :data="dataList" border stripe v-loading="dataListLoading" class="main-table">
       <el-table-column prop="contractNo" label="客户订单确认合同号" width="155" fixed="left" show-overflow-tooltip></el-table-column>
@@ -297,11 +309,16 @@
 <script>
 import PresaleOrderDialog from './presale-order-dialog'
 import PresaleUploadDialog from './presale-upload-dialog'
+import SalesExportTasks from './sales-export-tasks'
 
 export default {
   components: {
     PresaleOrderDialog,
-    PresaleUploadDialog
+    PresaleUploadDialog,
+    SalesExportTasks
+  },
+  computed: {
+    canExportConfirm () { return !this.dataScopeReadonly && this.isAuth('erp:tradeorder:list') }
   },
   data () {
     return {
@@ -377,34 +394,8 @@ export default {
       })
     },
     exportHandle () {
-      if (this.dataScopeReadonly) return
-      this.exportLoading = true
-      this.$http({
-        url: this.$http.adornUrl('/erp/presale/confirm-export'),
-        method: 'get',
-        params: this.$http.adornParams({
-          keyword: this.queryForm.keyword
-        }),
-        responseType: 'blob'
-      }).then(({ data }) => {
-        this.downloadBlob(data, '客户订单确认.xlsx')
-      }).catch(() => {
-        this.$message.error('导出失败')
-      }).finally(() => {
-        this.exportLoading = false
-      })
-    },
-    downloadBlob (blob, fileName) {
-      const url = window.URL.createObjectURL(new Blob([blob], {
-        type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
-      }))
-      const link = document.createElement('a')
-      link.href = url
-      link.download = fileName
-      document.body.appendChild(link)
-      link.click()
-      document.body.removeChild(link)
-      window.URL.revokeObjectURL(url)
+      if (!this.canExportConfirm || this.exportLoading) return
+      this.$refs.confirmExportTasks.submit({ keyword: this.queryForm.keyword })
     },
     sizeChangeHandle (val) {
       this.pageSize = val
