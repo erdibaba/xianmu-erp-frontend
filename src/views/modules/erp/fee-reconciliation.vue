@@ -4,7 +4,7 @@
     <div v-show="!bulkVisible">
     <el-form :inline="true" :model="queryForm" class="query-form">
       <el-form-item>
-        <el-input v-model="queryForm.keyword" clearable placeholder="批次号/销售单号/确认函合同号/客户/货权" @keyup.enter.native="searchHandle"></el-input>
+        <el-input v-model="queryForm.keyword" clearable placeholder="批次号/销售单号/确认函/资方销售订单合同号/客户/货权" @keyup.enter.native="searchHandle"></el-input>
       </el-form-item>
       <el-form-item>
         <el-select v-model="queryForm.workflowStatus" clearable placeholder="对账状态">
@@ -63,6 +63,7 @@
       </el-table-column>
       <el-table-column prop="completedAt" label="完成时间" width="160" show-overflow-tooltip></el-table-column>
       <el-table-column prop="completedUserName" label="完成人" width="100" show-overflow-tooltip></el-table-column>
+      <el-table-column prop="funderSaleContractNos" label="资方销售订单合同号" min-width="210" show-overflow-tooltip></el-table-column>
       <el-table-column fixed="right" label="操作" width="275" align="center">
         <template slot-scope="scope">
           <el-button type="text" size="small" @click="openReconciliation(scope.row)">{{ actionText(scope.row) }}</el-button>
