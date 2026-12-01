@@ -185,7 +185,7 @@
                   <el-button size="small" type="primary" :loading="statementUploading" :disabled="dialogLoading || submitLoading || paymentUploading">上传资方计算单</el-button>
                 </el-upload>
                 <span v-else-if="Number(form.workflowStatus) === 0" class="action-locked-tip">完成出库批次或确认来款水单后开放</span>
-                <span class="statement-files-tip">可多选或追加，至少1份，最多100份；资方核算金额仍填写一个合计值。</span>
+                <span class="statement-files-tip">可多选或追加，至少1份，最多100份。</span>
               </el-form-item>
               <el-form-item label="资方核算金额" required>
                 <el-input-number v-model="form.statementAmount" :min="0" :precision="2" :controls="false" :disabled="!reconciliationActionEnabled" @change="markStatementAmountManual"></el-input-number>
@@ -194,6 +194,21 @@
                 <span :class="{ 'amount-difference': hasStatementDifference }">{{ calculationPendingText || amount(statementDifference) }}</span>
               </el-form-item>
             </el-form>
+            <div v-if="form.statementContracts.length" class="statement-contracts">
+              <div class="section-title">按确认函核对账单金额</div>
+              <p>按资方原账单填每份确认函的应付（含已付款抵扣）和本次应还本金。费用或抵扣差额不冲本金。</p>
+              <el-table :data="form.statementContracts" border stripe max-height="520">
+                <el-table-column prop="confirmContractNo" label="确认函合同号" min-width="150"></el-table-column>
+                <el-table-column label="账单应付（元）" min-width="160"><template slot-scope="scope">
+                  <el-input-number v-model="scope.row.paymentAmount" :min="0" :precision="2" :controls="false"
+                    :disabled="!reconciliationActionEnabled || reconciliationBusy" @change="reconciliationDirty = true"></el-input-number>
+                </template></el-table-column>
+                <el-table-column label="账单本次还本（元）" min-width="160"><template slot-scope="scope">
+                  <el-input-number v-model="scope.row.principalAmount" :min="0" :precision="2" :controls="false"
+                    :disabled="!reconciliationActionEnabled || reconciliationBusy" @change="reconciliationDirty = true"></el-input-number>
+                </template></el-table-column>
+              </el-table>
+            </div>
             <div v-if="hasStatementDifference" class="difference-tip">资方核算金额与系统预计应付金额存在差异，请核对。</div>
           </template>
 
@@ -204,6 +219,11 @@
               <span>资方核算金额：¥{{ amount(form.statementAmount) }}</span>
               <span :class="{ 'amount-difference': hasStatementDifference }">对账差异：¥{{ amount(statementDifference) }}</span>
             </div>
+            <el-table v-if="form.statementContracts.length" :data="form.statementContracts" border stripe max-height="520">
+              <el-table-column prop="confirmContractNo" label="确认函合同号" min-width="150"></el-table-column>
+              <el-table-column label="账单应付（元）" width="145" align="right"><template slot-scope="scope">{{ amount(scope.row.paymentAmount) }}</template></el-table-column>
+              <el-table-column label="账单本次还本（元）" width="165" align="right"><template slot-scope="scope">{{ amount(scope.row.principalAmount) }}</template></el-table-column>
+            </el-table>
             <div class="section-title">财务打款凭证</div>
             <div class="payment-progress">
               <span>应付合计：¥{{ amount(paymentTargetAmount) }}</span>
@@ -247,12 +267,14 @@
         </el-row>
       </el-form>
       <el-alert :title="secondaryReconciliation ? '勾选本张凭证涉及的确认函。二融还本金含保证金：本次还本金－保证金抵扣＋费用＝现金打款；还本和抵扣按累计付款进度自动计算，分摊合计须等于凭证金额。' : '勾选本张凭证涉及的确认函。本次还本金 + 费用/抵扣 = 分摊打款金额，分摊合计必须等于凭证确认金额。费用或抵扣可输入负数。'" type="info" :closable="false" style="margin-bottom:10px"></el-alert>
+      <el-alert v-if="paymentAllocationRows.length > 1" title="一张水单请只勾选实际涉及的确认函。水单识别金额不等于确认函匹配，系统不会自动分摊。" type="warning" :closable="false" style="margin-bottom:10px"></el-alert>
       <el-table ref="paymentAllocationTable" :data="paymentAllocationRows" border stripe max-height="360" @selection-change="paymentAllocationSelectionChange">
         <el-table-column type="selection" width="48" :selectable="paymentAllocationSelectable"></el-table-column>
         <el-table-column prop="confirmContractNo" label="确认函合同号" width="150"></el-table-column>
         <el-table-column label="应付金额" width="110" align="right"><template slot-scope="scope">{{ amount(scope.row.expectedPaymentAmount) }}</template></el-table-column>
         <el-table-column label="累计已付" width="110" align="right"><template slot-scope="scope">{{ amount(scope.row.paidPaymentAmount) }}</template></el-table-column>
         <el-table-column label="剩余应付" width="110" align="right"><template slot-scope="scope">{{ amount(scope.row.remainingPaymentAmount) }}</template></el-table-column>
+        <el-table-column v-if="form.statementContracts.length" label="剩余待冲本金" width="125" align="right"><template slot-scope="scope">{{ amount(scope.row.remainingSettlementPrincipal) }}</template></el-table-column>
         <el-table-column label="本次还本金" width="145"><template slot-scope="scope"><el-input-number v-model="scope.row.principalAmount" :disabled="scope.row.expectedDepositAmount != null" :min="0" :max="Number(scope.row.remainingPrincipal || 0)" :precision="2" :controls="false" style="width:125px" @change="syncAllocationPayment(scope.row)"></el-input-number></template></el-table-column>
         <el-table-column label="保证金抵扣" width="120"><template slot-scope="scope">{{ scope.row.expectedDepositAmount == null ? '—' : amount(scope.row.depositAmount) }}</template></el-table-column>
         <el-table-column label="费用/抵扣" width="145"><template slot-scope="scope"><el-input-number v-model="scope.row.feeAmount" :disabled="scope.row.expectedDepositAmount != null" :precision="2" :controls="false" style="width:125px" @change="syncAllocationPayment(scope.row)"></el-input-number></template></el-table-column>
@@ -327,6 +349,7 @@ const emptyForm = () => ({
   otherFeeAmount: 0,
   expectedPaymentAmount: 0,
   statementAmount: 0,
+  statementContracts: [],
   statementFilePath: '',
   statementFileName: '',
   statementFileList: [],
@@ -344,7 +367,15 @@ const emptyForm = () => ({
   remainingPaymentAmount: 0
 })
 
-const reconciliationForm = value => Object.assign(emptyForm(), value || {}, { statementFileList: readStatementFiles(value) })
+const reconciliationForm = value => Object.assign(emptyForm(), value || {}, {
+  statementFileList: readStatementFiles(value),
+  statementContracts: ((value && value.statementContracts) || []).map(row => Object.assign({}, row, {
+    paymentAmount: row.paymentAmount == null ? undefined : row.paymentAmount,
+    principalAmount: row.principalAmount == null ? undefined : row.principalAmount
+  }))
+})
+const contractKey = row => row.loanId + ':' + row.confirmId
+const statementNumber = value => value != null && value !== '' && Number.isFinite(Number(value)) && Number(value) >= 0
 const emptyPaymentVoucherForm = () => ({
   settlementId: null,
   recognizedAmount: 0,
@@ -446,7 +477,15 @@ export default {
       return this.reconciliationActionEnabled && !this.reconciliationBusy && this.calculationAvailable && !this.boxInputsPending && !this.billingInputsPending
     },
     canConfirmReconciliation () {
-      return this.canSaveReconciliation && Number(this.form.workflowStatus) === 1 && !!this.form.id && !!this.lastSavedSettlementDate && !this.settlementDateDirty && !this.statementFileDirty
+      return this.canSaveReconciliation && Number(this.form.workflowStatus) === 1 && !!this.form.id && !!this.lastSavedSettlementDate && !this.settlementDateDirty && !this.statementFileDirty && !this.statementContractsError
+    },
+    statementContractsError () {
+      const rows = this.form.statementContracts
+      if (!rows.length) return ''
+      if (rows.some(row => !statementNumber(row.paymentAmount) || !statementNumber(row.principalAmount))) return '请逐份填写确认函的应付及本次还本金额'
+      if (rows.some(row => Number(row.paymentAmount) === 0 && Number(row.principalAmount) > 0)) return '应付为零的确认函不能登记本次还本'
+      const sum = rows.reduce((total, row) => total + Math.round(Number(row.paymentAmount) * 100), 0)
+      return sum === Math.round(Number(this.form.statementAmount || 0) * 100) ? '' : '确认函应付合计必须等于资方核算金额'
     },
     bankSlipCompleted () {
       return this.form.bankSlipCompleted === true
@@ -782,7 +821,12 @@ export default {
             this.statementAmountAutoSync = false
             return
           }
-          this.form = Object.assign(emptyForm(), settlement, preserved)
+          const previousContracts = new Map(this.form.statementContracts.map(row => [contractKey(row), row]))
+          this.form = Object.assign(reconciliationForm(settlement), preserved)
+          this.form.statementContracts = this.form.statementContracts.map(row => {
+            const previous = previousContracts.get(contractKey(row))
+            return previous ? Object.assign({}, row, { paymentAmount: previous.paymentAmount, principalAmount: previous.principalAmount }) : row
+          })
           this.form.itemList = (this.form.itemList || []).map(prepareShoufaPrice)
           this.calculatedInputSignature = calculationSignature(this.form)
           if (shouldSyncStatementAmount) {
@@ -857,10 +901,12 @@ export default {
     },
     markStatementAmountManual () {
       this.statementAmountAutoSync = false
+      this.reconciliationDirty = true
     },
     saveReconciliation () {
       const principalError = contractPrincipalError(this.form.contractPrincipalList)
       if (principalError) return this.$message.error(principalError)
+      if (this.statementContractsError) return this.$message.error(this.statementContractsError)
       if (this.form.scanFeeByItem) {
         const scanError = scanFeeRowsError(this.form.itemList)
         if (scanError) return this.$message.error(scanError)
@@ -991,6 +1037,7 @@ export default {
       this.selectedPaymentAllocations = rows || []
     },
     suggestPaymentAllocations () {
+      if (this.paymentAllocationRows.length !== 1) return
       let left = Number(this.paymentVoucherForm.confirmedAmount || 0)
       this.paymentAllocationRows.forEach(row => {
         const amount = Math.min(Math.max(left, 0), Number(row.remainingPaymentAmount || 0))
