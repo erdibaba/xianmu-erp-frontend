@@ -58,7 +58,7 @@
       <el-table-column label="费用金额" width="120" align="right" header-align="center">
         <template slot-scope="scope">{{ moneyText(scope.row.totalAmount) }}</template>
       </el-table-column>
-      <el-table-column prop="remark" label="备注" min-width="240" show-overflow-tooltip></el-table-column>
+      <el-table-column prop="remark" label="备注" min-width="180" show-overflow-tooltip></el-table-column>
     </el-table>
 
     <el-pagination

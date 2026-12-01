@@ -117,18 +117,18 @@
           </el-tooltip>
         </template>
       </el-table-column>
-      <el-table-column prop="saleTotalBoxes" label="销售总箱数" min-width="130" align="right" show-overflow-tooltip>
+      <el-table-column prop="saleTotalBoxes" label="销售总箱数" width="105" align="right" show-overflow-tooltip>
         <template slot-scope="scope">{{ formatListTotal(scope.row.saleTotalBoxes, 3) }}</template>
       </el-table-column>
-      <el-table-column prop="saleTotalWeightKg" label="总重量KG" min-width="145" align="right" show-overflow-tooltip>
+      <el-table-column prop="saleTotalWeightKg" label="总重量KG" width="125" align="right" show-overflow-tooltip>
         <template slot-scope="scope">{{ formatListTotal(scope.row.saleTotalWeightKg, 3) }}</template>
       </el-table-column>
-      <el-table-column prop="saleTotalAmount" label="销售总金额" min-width="155" align="right" show-overflow-tooltip>
+      <el-table-column prop="saleTotalAmount" label="销售总金额" width="140" align="right" show-overflow-tooltip>
         <template slot-scope="scope">{{ formatListTotal(scope.row.saleTotalAmount, 2) }}</template>
       </el-table-column>
       <el-table-column v-if="false" prop="sellingEntityName" label="销售主体" min-width="190" show-overflow-tooltip></el-table-column>
       <el-table-column prop="secondaryPartnerName" label="二批商" min-width="180" show-overflow-tooltip></el-table-column>
-      <el-table-column label="创建时间" width="170" align="center" show-overflow-tooltip>
+      <el-table-column label="创建时间" width="160" align="center" show-overflow-tooltip>
         <template slot-scope="scope">{{ formatDateTime(scope.row.createTime) || '-' }}</template>
       </el-table-column>
       <el-table-column v-if="false" prop="salespersonName" label="销售" min-width="130" show-overflow-tooltip>

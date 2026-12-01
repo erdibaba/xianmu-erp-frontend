@@ -55,7 +55,7 @@
           <span class="total-amount">{{ amountText(scope.row.total_amount) }}</span>
         </template>
       </el-table-column>
-      <el-table-column prop="calculation_summary" label="汇总公式" min-width="300" show-overflow-tooltip></el-table-column>
+      <el-table-column prop="calculation_summary" label="汇总公式" min-width="220" show-overflow-tooltip></el-table-column>
       <el-table-column label="生成时间" width="160" align="center" header-align="center">
         <template slot-scope="scope">{{ datetimeText(scope.row.update_time || scope.row.create_time) }}</template>
       </el-table-column>

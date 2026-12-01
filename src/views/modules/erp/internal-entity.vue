@@ -12,7 +12,7 @@
 
     <el-table :data="dataList" border stripe v-loading="dataListLoading">
       <el-table-column prop="entityCode" label="主体编码" width="130" align="center"></el-table-column>
-      <el-table-column prop="entityName" label="公司全称" min-width="230" show-overflow-tooltip></el-table-column>
+      <el-table-column prop="entityName" label="公司全称" min-width="190" show-overflow-tooltip></el-table-column>
       <el-table-column prop="shortName" label="简称" width="100" align="center"></el-table-column>
       <el-table-column label="默认主体" width="100" align="center">
         <template slot-scope="scope">
@@ -21,7 +21,7 @@
         </template>
       </el-table-column>
       <el-table-column prop="bankAccountName" label="银行户名" min-width="200" show-overflow-tooltip></el-table-column>
-      <el-table-column prop="bankName" label="开户行" min-width="220" show-overflow-tooltip></el-table-column>
+      <el-table-column prop="bankName" label="开户行" min-width="180" show-overflow-tooltip></el-table-column>
       <el-table-column prop="bankAccount" label="银行账号" min-width="180" show-overflow-tooltip></el-table-column>
       <el-table-column label="合同配置" width="110" align="center">
         <template slot-scope="scope">

@@ -80,7 +80,7 @@
       <el-table-column label="附件" width="90" align="center" header-align="center">
         <template slot-scope="scope">{{ (scope.row.fileList || []).length }}</template>
       </el-table-column>
-      <el-table-column prop="remark" label="备注" min-width="220" show-overflow-tooltip></el-table-column>
+      <el-table-column prop="remark" label="备注" min-width="175" show-overflow-tooltip></el-table-column>
       <el-table-column prop="createTime" label="创建时间" width="160" align="center" header-align="center"></el-table-column>
       <el-table-column fixed="right" label="操作" width="185" align="center" header-align="center">
         <template slot-scope="scope">

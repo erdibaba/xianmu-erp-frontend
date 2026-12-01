@@ -49,11 +49,11 @@
         </template>
       </el-table-column>
       <el-table-column label="贷款本金" width="140" align="right"><template slot-scope="scope">{{ money(scope.row.loanAmount) }}</template></el-table-column>
-      <el-table-column label="年利率（%）" width="150" align="right"><template slot-scope="scope">{{ rate(scope.row.annualInterestRate) }}</template></el-table-column>
+      <el-table-column label="年利率（%）" width="110" align="right"><template slot-scope="scope">{{ rate(scope.row.annualInterestRate) }}</template></el-table-column>
       <el-table-column label="已还本金" width="140" align="right"><template slot-scope="scope">{{ money(scope.row.repaidPrincipal) }}</template></el-table-column>
       <el-table-column label="剩余本金" width="140" align="right"><template slot-scope="scope"><strong>{{ money(scope.row.remainingPrincipal) }}</strong></template></el-table-column>
       <el-table-column label="已结清利息" width="140" align="right"><template slot-scope="scope">{{ money(scope.row.settledInterestAmount) }}</template></el-table-column>
-      <el-table-column label="截至今日应计利息" width="170" align="right">
+      <el-table-column label="截至今日应计利息" width="145" align="right" show-overflow-tooltip>
         <template slot-scope="scope">
           <el-tooltip placement="top" effect="light">
             <div slot="content">测算截止：{{ scope.row.currentAccruedInterestAsOfDate || '-' }}；计息天数：{{ scope.row.currentAccruedInterestDays || 0 }}天</div>

@@ -28,12 +28,12 @@
       </el-table-column>
       <el-table-column prop="loanNo" label="贷款编号" min-width="185"></el-table-column>
       <el-table-column label="剩余本金" width="145" align="right"><template slot-scope="scope">{{ money(scope.row.remainingPrincipal) }}</template></el-table-column>
-      <el-table-column label="保证金登记" width="160" align="center"><template slot-scope="scope">{{ scope.row.depositRequired === 1 ? (scope.row.depositMissingCount > 0 ? `待补${scope.row.depositMissingCount}个合同` : '已登记') : '不需要' }}</template></el-table-column>
-      <el-table-column label="已登记保证金" width="150" align="right"><template slot-scope="scope">{{ money(scope.row.depositTotal) }}</template></el-table-column>
+      <el-table-column label="保证金登记" width="115" align="center"><template slot-scope="scope">{{ scope.row.depositRequired === 1 ? (scope.row.depositMissingCount > 0 ? `待补${scope.row.depositMissingCount}个合同` : '已登记') : '不需要' }}</template></el-table-column>
+      <el-table-column label="已登记保证金" width="140" align="right"><template slot-scope="scope">{{ money(scope.row.depositTotal) }}</template></el-table-column>
       <el-table-column label="状态" width="100" align="center">
         <template slot-scope="scope"><el-tag :type="scope.row.status === 2 ? 'info' : 'warning'" size="small">{{ scope.row.status === 2 ? '贷款结清' : '融资生效' }}</el-tag></template>
       </el-table-column>
-      <el-table-column prop="createTime" label="创建时间" width="180" show-overflow-tooltip></el-table-column>
+      <el-table-column prop="createTime" label="创建时间" width="160" show-overflow-tooltip></el-table-column>
       <el-table-column prop="createUserName" label="创建人" width="120" show-overflow-tooltip></el-table-column>
       <el-table-column fixed="right" label="操作" width="240" align="center">
         <template slot-scope="scope">

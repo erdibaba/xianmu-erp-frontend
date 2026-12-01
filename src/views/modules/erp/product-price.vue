@@ -33,17 +33,17 @@
       <el-table-column label="产品" min-width="220" show-overflow-tooltip>
         <template slot-scope="scope">{{ productLabel(scope.row.productId) }}</template>
       </el-table-column>
-      <el-table-column label="单位" min-width="180" show-overflow-tooltip>
+      <el-table-column label="单位" width="115" show-overflow-tooltip>
         <template slot-scope="scope">{{ partnerLabel(scope.row.partnerId) || '通用价格' }}</template>
       </el-table-column>
       <el-table-column label="价格类型" width="100" align="center" header-align="center">
         <template slot-scope="scope">{{ priceTypeLabel(scope.row.priceType) }}</template>
       </el-table-column>
-      <el-table-column prop="effectiveDate" label="生效日期" min-width="160" align="center" header-align="center"></el-table-column>
+      <el-table-column prop="effectiveDate" label="生效日期" width="160" align="center" header-align="center" show-overflow-tooltip></el-table-column>
       <el-table-column prop="currency" label="币种" width="80" align="center" header-align="center"></el-table-column>
       <el-table-column prop="unitPrice" label="未税单价" width="110" align="center" header-align="center"></el-table-column>
       <el-table-column prop="taxRate" label="税率(%)" width="90" align="center" header-align="center"></el-table-column>
-      <el-table-column prop="remark" label="备注" min-width="220" show-overflow-tooltip></el-table-column>
+      <el-table-column prop="remark" label="备注" min-width="175" show-overflow-tooltip></el-table-column>
       <el-table-column fixed="right" label="操作" width="150" align="center" header-align="center">
         <template slot-scope="scope">
           <el-button v-if="isAuth('erp:productprice:update')" type="text" size="small" @click="addOrUpdateHandle(scope.row.id)">修改</el-button>

@@ -74,8 +74,8 @@
       <el-table-column prop="containerNo" label="柜号" min-width="120" align="center" header-align="center"></el-table-column>
       <el-table-column prop="warehouseName" label="仓库" min-width="140" show-overflow-tooltip></el-table-column>
       <el-table-column prop="sourceOrderNo" label="来源单号" min-width="140" show-overflow-tooltip></el-table-column>
-      <el-table-column prop="orderDate" label="订单日期" min-width="160" align="center" header-align="center"></el-table-column>
-      <el-table-column prop="expectedDate" label="预计日期" min-width="160" align="center" header-align="center"></el-table-column>
+      <el-table-column prop="orderDate" label="订单日期" width="160" align="center" header-align="center" show-overflow-tooltip></el-table-column>
+      <el-table-column prop="expectedDate" label="预计日期" width="160" align="center" header-align="center" show-overflow-tooltip></el-table-column>
       <el-table-column prop="itemAmount" label="货款金额" width="110" align="right" header-align="center"></el-table-column>
       <el-table-column prop="expenseAmount" label="费用金额" width="110" align="right" header-align="center"></el-table-column>
       <el-table-column prop="taxAmount" label="税额" width="110" align="right" header-align="center"></el-table-column>

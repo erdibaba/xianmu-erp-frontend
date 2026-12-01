@@ -47,7 +47,7 @@
       <el-table-column label="冷库减免天数" width="120" align="center" header-align="center">
         <template slot-scope="scope">{{ scope.row.coldStorageFreeDays || 7 }}天</template>
       </el-table-column>
-      <el-table-column label="年利率（%）" width="150" align="right" header-align="center">
+      <el-table-column label="年利率（%）" width="110" align="right" header-align="center">
         <template slot-scope="scope">{{ scope.row.annualInterestRate === null || scope.row.annualInterestRate === undefined ? '-' : scope.row.annualInterestRate }}</template>
       </el-table-column>
       <el-table-column label="资方账期天数" width="130" align="center" header-align="center">

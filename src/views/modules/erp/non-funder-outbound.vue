@@ -26,8 +26,8 @@
     <outbound-sale-amount-note :rows="rows"></outbound-sale-amount-note>
     <el-table v-loading="loading" :data="rows" border stripe>
       <el-table-column prop="batchNo" label="出库批次号" min-width="160" show-overflow-tooltip></el-table-column>
-      <el-table-column prop="outboundDate" label="出库批次日期" width="125" align="center"></el-table-column>
-      <el-table-column label="销售金额（元）" min-width="285" align="right">
+      <el-table-column prop="outboundDate" label="出库批次日期" width="115" align="center"></el-table-column>
+      <el-table-column label="销售金额（元）" width="140" align="right" show-overflow-tooltip>
         <template slot-scope="scope"><outbound-sale-amount :row="scope.row"></outbound-sale-amount></template>
       </el-table-column>
       <el-table-column prop="saleOrderNo" label="销售单号" min-width="170" show-overflow-tooltip></el-table-column>
@@ -40,8 +40,8 @@
           <el-tag size="small" :type="status(scope.row.outboundBatchStatus).type">{{ status(scope.row.outboundBatchStatus).name }}</el-tag>
         </template>
       </el-table-column>
-      <el-table-column prop="completedAt" label="完成时间" width="180" show-overflow-tooltip></el-table-column>
-      <el-table-column prop="completedUserName" label="完成人" width="120" show-overflow-tooltip></el-table-column>
+      <el-table-column prop="completedAt" label="完成时间" width="160" show-overflow-tooltip></el-table-column>
+      <el-table-column prop="completedUserName" label="完成人" width="100" show-overflow-tooltip></el-table-column>
       <el-table-column fixed="right" label="操作" width="170" align="center">
         <template slot-scope="scope">
           <el-button type="text" size="small" @click="openDetail(scope.row)">详情</el-button>
@@ -86,7 +86,7 @@
             <el-table-column label="销售单价（元/KG）" min-width="146" align="right">
               <template slot-scope="scope">{{ price(scope.row.salePrice) }}</template>
             </el-table-column>
-            <el-table-column label="销售金额（元）" min-width="125" align="right">
+            <el-table-column label="销售金额（元）" width="140" align="right" show-overflow-tooltip>
               <template slot-scope="scope"><span class="sales-amount">{{ number(scope.row.saleAmount, 2) }}</span></template>
             </el-table-column>
             <el-table-column label="出库日成本（元/KG）" min-width="158" align="right">
@@ -103,7 +103,7 @@
             <el-table-column prop="productName" label="品名" min-width="220"></el-table-column>
             <el-table-column label="箱数" min-width="105" align="right"><template slot-scope="scope">{{ number(scope.row.boxes, 3) }}</template></el-table-column>
             <el-table-column label="重量（KG）" min-width="130" align="right"><template slot-scope="scope">{{ number(scope.row.weight, 3) }}</template></el-table-column>
-            <el-table-column label="本批销售金额（元）" min-width="160" align="right">
+            <el-table-column label="本批销售金额（元）" width="145" align="right" show-overflow-tooltip>
               <template slot-scope="scope"><span class="sales-amount">{{ number(scope.row.saleAmount, 2) }}</span></template>
             </el-table-column>
           </el-table>

@@ -36,8 +36,8 @@
     <outbound-sale-amount-note :rows="dataList"></outbound-sale-amount-note>
     <el-table :data="dataList" border stripe v-loading="dataListLoading">
       <el-table-column prop="batchNo" label="出库批次号" min-width="160" show-overflow-tooltip></el-table-column>
-      <el-table-column prop="outboundDate" label="出库批次日期" width="125" align="center"></el-table-column>
-      <el-table-column label="销售金额（元）" min-width="285" align="right">
+      <el-table-column prop="outboundDate" label="出库批次日期" width="115" align="center"></el-table-column>
+      <el-table-column label="销售金额（元）" width="140" align="right" show-overflow-tooltip>
         <template slot-scope="scope">
           <outbound-sale-amount :row="scope.row"></outbound-sale-amount>
         </template>
@@ -61,8 +61,8 @@
           <el-tag :type="statusTag(scope.row.workflowStatus)" size="small">{{ scope.row.workflowStatusName }}</el-tag>
         </template>
       </el-table-column>
-      <el-table-column prop="completedAt" label="完成时间" width="180" show-overflow-tooltip></el-table-column>
-      <el-table-column prop="completedUserName" label="完成人" width="120" show-overflow-tooltip></el-table-column>
+      <el-table-column prop="completedAt" label="完成时间" width="160" show-overflow-tooltip></el-table-column>
+      <el-table-column prop="completedUserName" label="完成人" width="100" show-overflow-tooltip></el-table-column>
       <el-table-column fixed="right" label="操作" width="275" align="center">
         <template slot-scope="scope">
           <el-button type="text" size="small" @click="openReconciliation(scope.row)">{{ actionText(scope.row) }}</el-button>

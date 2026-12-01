@@ -34,7 +34,7 @@
       <el-table-column prop="contractNo" label="客户订单确认合同号" min-width="180" fixed="left" show-overflow-tooltip></el-table-column>
       <el-table-column prop="sellerContractNo" label="关联预售合同号" min-width="170" show-overflow-tooltip></el-table-column>
       <el-table-column prop="containerNo" label="柜号" min-width="150" show-overflow-tooltip></el-table-column>
-      <el-table-column prop="remark" label="备注" min-width="220" show-overflow-tooltip></el-table-column>
+      <el-table-column prop="remark" label="备注" min-width="175" show-overflow-tooltip></el-table-column>
       <el-table-column prop="buyerPartnerName" label="采购方" min-width="190" show-overflow-tooltip></el-table-column>
       <el-table-column prop="customerReference" label="预售单采购方" min-width="180" show-overflow-tooltip></el-table-column>
       <el-table-column prop="brandName" label="品牌方" min-width="180" show-overflow-tooltip></el-table-column>
@@ -51,7 +51,7 @@
           </el-tag>
         </template>
       </el-table-column>
-      <el-table-column label="列表总重量(KG)" width="150" align="right">
+      <el-table-column label="列表总重量(KG)" width="135" align="right">
         <template slot-scope="scope">{{ quantity(scope.row.totalQuantityKg) }}</template>
       </el-table-column>
       <el-table-column label="装箱单" width="100" align="center">
