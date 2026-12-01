@@ -50,7 +50,12 @@ async function run () {
   assert.strictEqual(requests[0].data.keyword, 'B235443/1')
   assert.strictEqual(requests[1].method, 'get')
   assert.strictEqual(instance.jobs[0].status, 'DONE')
-  console.log('PASS: combined confirm export sends the current filter to the background task drawer')
 }
 
-run().catch(error => { console.error(error); process.exitCode = 1 })
+run().then(() => {
+  fs.writeSync(1, 'PASS: combined confirm export sends the current filter to the background task drawer\n')
+  process.exit(0)
+}, error => {
+  fs.writeSync(2, `${error.stack || error}\n`)
+  process.exit(1)
+})
