@@ -35,7 +35,8 @@
 
     <outbound-sale-amount-note :rows="dataList"></outbound-sale-amount-note>
     <el-table :data="dataList" border stripe v-loading="dataListLoading">
-      <el-table-column prop="batchNo" label="出库批次号" width="150" show-overflow-tooltip></el-table-column>
+      <el-table-column prop="batchNo" label="出库批次号" width="150" fixed="left" show-overflow-tooltip></el-table-column>
+      <el-table-column prop="confirmContractNos" label="确认函合同号" width="180" fixed="left" show-overflow-tooltip></el-table-column>
       <el-table-column prop="outboundDate" label="出库批次日期" width="115" align="center"></el-table-column>
       <el-table-column label="销售金额（元）" width="140" align="right" show-overflow-tooltip>
         <template slot-scope="scope">
@@ -43,7 +44,6 @@
         </template>
       </el-table-column>
       <el-table-column prop="saleOrderNo" label="销售单号" width="155" show-overflow-tooltip></el-table-column>
-      <el-table-column prop="confirmContractNos" label="确认函合同号" min-width="180" show-overflow-tooltip></el-table-column>
       <el-table-column prop="customerName" label="客户" min-width="180" show-overflow-tooltip></el-table-column>
       <el-table-column label="核算日期" width="115" align="center">
         <template slot-scope="scope">{{ dateOnly(scope.row.settlementDate) }}</template>
