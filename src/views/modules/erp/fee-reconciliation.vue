@@ -194,8 +194,12 @@
                 </el-form-item>
               </el-form>
               <div v-if="form.statementContracts.length" class="statement-contracts">
-                <div class="section-title">按确认函核对账单金额</div>
+                <div class="statement-contracts-header">
+                  <div class="section-title">按确认函核对账单金额</div>
+                  <el-button v-if="statementTrialVisible" size="small" :disabled="!canApplyStatementTrial" @click="applyStatementTrial">带入系统试算</el-button>
+                </div>
                 <p>按资方原账单填每份确认函的应付（含已付款抵扣）和本次应还本金。费用或抵扣差额不冲本金。</p>
+                <p v-if="statementTrialVisible" class="statement-files-tip">按确认函和贷款汇总，只填空白金额，不覆盖已填项；核对无误后再保存确认。</p>
                 <el-table :data="form.statementContracts" border stripe max-height="520">
                   <el-table-column prop="confirmContractNo" label="确认函合同号" min-width="150"></el-table-column>
                   <el-table-column label="账单应付（元）" min-width="160"><template slot-scope="scope">
@@ -207,6 +211,14 @@
                       :disabled="!reconciliationActionEnabled || reconciliationBusy" @change="reconciliationDirty = true"></el-input-number>
                   </template></el-table-column>
                 </el-table>
+                <div v-if="statementContractPaymentTotals" class="statement-contracts-totals" role="status">
+                  <span>账单应付合计：¥{{ amount(statementContractPaymentTotals.sum / 100) }}</span>
+                  <span v-if="statementContractPaymentTotals.difference !== 0" class="amount-difference">
+                    {{ statementContractPaymentTotals.difference > 0 ? '比资方核算金额多' : '比资方核算金额少' }}
+                    ¥{{ amount(Math.abs(statementContractPaymentTotals.difference) / 100) }}，请核对账单应付。
+                  </span>
+                  <span v-else>与资方核算金额一致</span>
+                </div>
               </div>
               <div v-if="hasStatementDifference" class="difference-tip">资方核算金额与系统预计应付金额存在差异，请核对。</div>
             </template>
@@ -376,6 +388,29 @@ const reconciliationForm = value => Object.assign(emptyForm(), value || {}, {
 })
 const contractKey = row => row.loanId + ':' + row.confirmId
 const statementNumber = value => value != null && value !== '' && Number.isFinite(Number(value)) && Number(value) >= 0
+const blankStatementAmount = value => value == null || value === ''
+const statementCents = value => {
+  if (typeof value !== 'number' && (typeof value !== 'string' || !value.trim())) return null
+  const cents = Math.round(Number(value) * 100)
+  return Number.isSafeInteger(cents) ? cents : null
+}
+const addStatementCents = (current, value) => {
+  const cents = statementCents(value)
+  return current !== null && cents !== null && Number.isSafeInteger(current + cents) ? current + cents : null
+}
+const statementTrialTotals = items => {
+  const totals = new Map()
+  items.forEach(row => {
+    if (row.loanId == null || row.confirmId == null) return
+    const key = contractKey(row)
+    const current = totals.get(key) || { paymentAmount: 0, principalAmount: 0 }
+    totals.set(key, {
+      paymentAmount: addStatementCents(current.paymentAmount, row.expectedPaymentAmount),
+      principalAmount: addStatementCents(current.principalAmount, row.systemPrincipalAmount)
+    })
+  })
+  return totals
+}
 const emptyPaymentVoucherForm = () => ({
   settlementId: null,
   recognizedAmount: 0,
@@ -475,6 +510,22 @@ export default {
     },
     canSaveReconciliation () {
       return this.reconciliationActionEnabled && !this.reconciliationBusy && this.calculationAvailable && !this.boxInputsPending && !this.billingInputsPending
+    },
+    statementTrialVisible () {
+      return this.reconciliationActionEnabled && this.form.statementContracts.length > 1 && this.form.ruleType !== 'CHAOYUE' &&
+        !this.chaoyueReconciliation && !this.secondaryReconciliation
+    },
+    canApplyStatementTrial () {
+      if (!this.statementTrialVisible || !this.canSaveReconciliation) return false
+      const scanFeeReady = this.form.scanFeeByItem ? !scanFeeRowsError(this.form.itemList) : [0, 1].includes(this.form.includeCodeScanFee)
+      return scanFeeReady && this.form.statementContracts.some(row => blankStatementAmount(row.paymentAmount) || blankStatementAmount(row.principalAmount))
+    },
+    statementContractPaymentTotals () {
+      const rows = this.form.statementContracts
+      if (!rows.length || !statementNumber(this.form.statementAmount) || rows.some(row => !statementNumber(row.paymentAmount))) return null
+      const sum = rows.reduce((current, row) => addStatementCents(current, row.paymentAmount), 0)
+      const statement = statementCents(this.form.statementAmount)
+      return sum === null || statement === null ? null : { sum, difference: sum - statement }
     },
     canConfirmReconciliation () {
       return this.canSaveReconciliation && Number(this.form.workflowStatus) === 1 && !!this.form.id && !!this.lastSavedSettlementDate && !this.settlementDateDirty && !this.statementFileDirty && !this.statementContractsError
@@ -903,6 +954,27 @@ export default {
       this.statementAmountAutoSync = false
       this.reconciliationDirty = true
     },
+    applyStatementTrial () {
+      if (!this.canApplyStatementTrial) return
+      const totals = statementTrialTotals(this.form.itemList)
+      let filled = false
+      let unavailable = false
+      this.form.statementContracts.forEach(row => {
+        const trial = totals.get(contractKey(row))
+        for (const field of ['paymentAmount', 'principalAmount']) {
+          if (!blankStatementAmount(row[field])) continue
+          const cents = trial && trial[field]
+          if (!Number.isSafeInteger(cents) || cents < 0) {
+            unavailable = true
+            continue
+          }
+          row[field] = cents / 100
+          filled = true
+        }
+      })
+      if (filled) this.reconciliationDirty = true
+      if (unavailable) this.$message.warning('部分空白项没有可带入的试算值，请按资方原账单填写')
+    },
     saveReconciliation () {
       const principalError = contractPrincipalError(this.form.contractPrincipalList)
       if (principalError) return this.$message.error(principalError)
@@ -1291,6 +1363,9 @@ export default {
 .settlement-price-icon { margin-left: 5px; color: #168b80; cursor: pointer; }
 .amount-difference, .difference-tip { color: #f04444; font-weight: 600; }
 .difference-tip { margin: -5px 0 8px 120px; font-size: 12px; }
+.statement-contracts-header, .statement-contracts-totals { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+.statement-contracts-header { justify-content: space-between; }
+.statement-contracts-totals { justify-content: flex-end; margin-top: 8px; font-size: 13px; }
 .settlement-date-tip { margin-top: 3px; color: #909399; font-size: 12px; line-height: 16px; }
 .statement-files-scroll-section { padding: 0 12px 12px; }
 .statement-files-tip { margin: 5px 0; color: #909399; font-size: 12px; line-height: 18px; }
