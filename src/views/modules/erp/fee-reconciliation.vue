@@ -80,7 +80,7 @@
     </el-pagination>
     <outbound-vouchers-dialog ref="outboundVouchers" scope="funder"></outbound-vouchers-dialog>
 
-    <el-dialog :key="dialogInstanceKey" title="按出库批次费用对账" :visible.sync="dialogVisible" width="1280px" top="4vh" custom-class="batch-settlement-dialog" :close-on-click-modal="false" @close="closeStatementUploads">
+    <el-dialog :key="dialogInstanceKey" title="按出库批次费用对账" :visible.sync="dialogVisible" width="1280px" top="2vh" custom-class="batch-settlement-dialog" :close-on-click-modal="false" @close="closeStatementUploads">
       <div v-loading="dialogLoading" class="reconciliation-dialog-body">
         <div class="reconciliation-scroll-area">
           <el-alert :title="workflowNotice" :type="workflowNoticeType" :closable="false" style="margin-bottom:16px"></el-alert>
@@ -136,7 +136,7 @@
           <el-alert v-if="!form.settlementDate" title="已展示批次计划货物，可先核对明细，再手动选择结算日期计算；当前费用待核算，不是0元。结算日期与出库日期独立。" type="warning" :closable="false" style="margin-bottom:12px"></el-alert>
           <el-alert v-if="chaoyueReconciliation" title="超跃二融：按本笔融资产品均重、二融单价测算货值；资方确认本金允许上下调整，不超过贷款余额。应付仅为确认本金＋利息，截止日取用户选择的结算日，不另计其他费用或保证金抵扣。" type="info" :closable="false" style="margin-bottom:12px"></el-alert>
           <el-alert v-if="chaoyuePrincipalMessage" :title="chaoyuePrincipalMessage" type="warning" :closable="false" style="margin-bottom:12px"></el-alert>
-          <el-table class="batch-settlement-item-table" :data="displayItemList" border stripe height="420">
+          <el-table class="batch-settlement-item-table" :data="displayItemList" border stripe :max-height="560">
           <el-table-column prop="lineNo" label="序号" width="60" align="center" fixed="left"></el-table-column>
           <el-table-column prop="confirmContractNo" label="确认函合同号" width="145" fixed="left" show-overflow-tooltip></el-table-column>
           <el-table-column prop="productCode" label="产品编码" width="100" fixed="left"></el-table-column>
@@ -175,74 +175,74 @@
             </el-table>
             <div v-if="statementFileDirty" class="statement-files-tip">附件有变更，请先保存对账资料，再确认核对。</div>
           </div>
-        </div>
-        <div class="reconciliation-dock">
-          <template v-if="form.workflowStatus != null && Number(form.workflowStatus) <= 1">
-            <div class="section-title">资方计算单核对</div>
-            <el-form :inline="true" label-width="120px">
-              <el-form-item label="资方计算单" required>
-                <el-upload v-if="reconciliationActionEnabled" action="" multiple :show-file-list="false" :http-request="uploadStatement" :disabled="dialogLoading || submitLoading || paymentUploading">
-                  <el-button size="small" type="primary" :loading="statementUploading" :disabled="dialogLoading || submitLoading || paymentUploading">上传资方计算单</el-button>
-                </el-upload>
-                <span v-else-if="Number(form.workflowStatus) === 0" class="action-locked-tip">完成出库批次或确认来款水单后开放</span>
-                <span class="statement-files-tip">可多选或追加，至少1份，最多100份。</span>
-              </el-form-item>
-              <el-form-item label="资方核算金额" required>
-                <el-input-number v-model="form.statementAmount" :min="0" :precision="2" :controls="false" :disabled="!reconciliationActionEnabled" @change="markStatementAmountManual"></el-input-number>
-              </el-form-item>
-              <el-form-item label="对账差异">
-                <span :class="{ 'amount-difference': hasStatementDifference }">{{ calculationPendingText || amount(statementDifference) }}</span>
-              </el-form-item>
-            </el-form>
-            <div v-if="form.statementContracts.length" class="statement-contracts">
-              <div class="section-title">按确认函核对账单金额</div>
-              <p>按资方原账单填每份确认函的应付（含已付款抵扣）和本次应还本金。费用或抵扣差额不冲本金。</p>
-              <el-table :data="form.statementContracts" border stripe max-height="520">
-                <el-table-column prop="confirmContractNo" label="确认函合同号" min-width="150"></el-table-column>
-                <el-table-column label="账单应付（元）" min-width="160"><template slot-scope="scope">
-                  <el-input-number v-model="scope.row.paymentAmount" :min="0" :precision="2" :controls="false"
-                    :disabled="!reconciliationActionEnabled || reconciliationBusy" @change="reconciliationDirty = true"></el-input-number>
-                </template></el-table-column>
-                <el-table-column label="账单本次还本（元）" min-width="160"><template slot-scope="scope">
-                  <el-input-number v-model="scope.row.principalAmount" :min="0" :precision="2" :controls="false"
-                    :disabled="!reconciliationActionEnabled || reconciliationBusy" @change="reconciliationDirty = true"></el-input-number>
-                </template></el-table-column>
-              </el-table>
-            </div>
-            <div v-if="hasStatementDifference" class="difference-tip">资方核算金额与系统预计应付金额存在差异，请核对。</div>
-          </template>
+          <div class="reconciliation-followup">
+            <template v-if="form.workflowStatus != null && Number(form.workflowStatus) <= 1">
+              <div class="section-title">资方计算单核对</div>
+              <el-form :inline="true" label-width="120px">
+                <el-form-item label="资方计算单" required>
+                  <el-upload v-if="reconciliationActionEnabled" action="" multiple :show-file-list="false" :http-request="uploadStatement" :disabled="dialogLoading || submitLoading || paymentUploading">
+                    <el-button size="small" type="primary" :loading="statementUploading" :disabled="dialogLoading || submitLoading || paymentUploading">上传资方计算单</el-button>
+                  </el-upload>
+                  <span v-else-if="Number(form.workflowStatus) === 0" class="action-locked-tip">完成出库批次或确认来款水单后开放</span>
+                  <span class="statement-files-tip">可多选或追加，至少1份，最多100份。</span>
+                </el-form-item>
+                <el-form-item label="资方核算金额" required>
+                  <el-input-number v-model="form.statementAmount" :min="0" :precision="2" :controls="false" :disabled="!reconciliationActionEnabled" @change="markStatementAmountManual"></el-input-number>
+                </el-form-item>
+                <el-form-item label="对账差异">
+                  <span :class="{ 'amount-difference': hasStatementDifference }">{{ calculationPendingText || amount(statementDifference) }}</span>
+                </el-form-item>
+              </el-form>
+              <div v-if="form.statementContracts.length" class="statement-contracts">
+                <div class="section-title">按确认函核对账单金额</div>
+                <p>按资方原账单填每份确认函的应付（含已付款抵扣）和本次应还本金。费用或抵扣差额不冲本金。</p>
+                <el-table :data="form.statementContracts" border stripe max-height="520">
+                  <el-table-column prop="confirmContractNo" label="确认函合同号" min-width="150"></el-table-column>
+                  <el-table-column label="账单应付（元）" min-width="160"><template slot-scope="scope">
+                    <el-input-number v-model="scope.row.paymentAmount" :min="0" :precision="2" :controls="false"
+                      :disabled="!reconciliationActionEnabled || reconciliationBusy" @change="reconciliationDirty = true"></el-input-number>
+                  </template></el-table-column>
+                  <el-table-column label="账单本次还本（元）" min-width="160"><template slot-scope="scope">
+                    <el-input-number v-model="scope.row.principalAmount" :min="0" :precision="2" :controls="false"
+                      :disabled="!reconciliationActionEnabled || reconciliationBusy" @change="reconciliationDirty = true"></el-input-number>
+                  </template></el-table-column>
+                </el-table>
+              </div>
+              <div v-if="hasStatementDifference" class="difference-tip">资方核算金额与系统预计应付金额存在差异，请核对。</div>
+            </template>
 
-          <template v-else>
-            <div class="confirmed-statement-bar">
-              <strong>已确认资方计算单</strong>
-              <span>{{ statementFiles.length }} 份附件</span>
-              <span>资方核算金额：¥{{ amount(form.statementAmount) }}</span>
-              <span :class="{ 'amount-difference': hasStatementDifference }">对账差异：¥{{ amount(statementDifference) }}</span>
-            </div>
-            <el-table v-if="form.statementContracts.length" :data="form.statementContracts" border stripe max-height="520">
-              <el-table-column prop="confirmContractNo" label="确认函合同号" min-width="150"></el-table-column>
-              <el-table-column label="账单应付（元）" width="145" align="right"><template slot-scope="scope">{{ amount(scope.row.paymentAmount) }}</template></el-table-column>
-              <el-table-column label="账单本次还本（元）" width="145" align="right" show-overflow-tooltip><template slot-scope="scope">{{ amount(scope.row.principalAmount) }}</template></el-table-column>
-            </el-table>
-            <div class="section-title">财务打款凭证</div>
-            <div class="payment-progress">
-              <span>应付合计：¥{{ amount(paymentTargetAmount) }}</span>
-              <span>累计已付：¥{{ amount(form.paidPaymentAmount) }}</span>
-              <strong>剩余应付：¥{{ amount(form.remainingPaymentAmount) }}</strong>
-              <el-button v-if="!dataScopeReadonly && Number(form.workflowStatus) === 2" size="small" type="primary" @click="openPaymentVoucherDialog">新增打款凭证</el-button>
-            </div>
-            <el-table :data="form.paymentVoucherList || []" border stripe size="mini" max-height="180">
-              <el-table-column prop="sortNo" label="序号" width="60" align="center"></el-table-column>
-              <el-table-column prop="voucherNo" label="凭证编号" width="145"></el-table-column>
-              <el-table-column label="打款日期" width="110"><template slot-scope="scope">{{ dateOnly(scope.row.paymentDate) }}</template></el-table-column>
-              <el-table-column prop="bankSerialNo" label="银行流水单号" min-width="190" show-overflow-tooltip></el-table-column>
-              <el-table-column prop="bankName" label="水单银行" min-width="170" show-overflow-tooltip></el-table-column>
-              <el-table-column label="识别金额" width="110" align="right"><template slot-scope="scope">{{ amount(scope.row.recognizedAmount) }}</template></el-table-column>
-              <el-table-column label="确认金额" width="110" align="right"><template slot-scope="scope">{{ amount(scope.row.confirmedAmount) }}</template></el-table-column>
-              <el-table-column label="涉及确认函" min-width="220" show-overflow-tooltip><template slot-scope="scope">{{ voucherContracts(scope.row) }}</template></el-table-column>
-              <el-table-column label="原件" width="180"><template slot-scope="scope"><el-tag v-if="scope.row.sharedPaymentId" size="mini">共用</el-tag> <el-button type="text" @click="downloadPaymentVoucher(scope.row)">{{ scope.row.fileName || '下载凭证' }}</el-button></template></el-table-column>
-            </el-table>
-          </template>
+            <template v-else>
+              <div class="confirmed-statement-bar">
+                <strong>已确认资方计算单</strong>
+                <span>{{ statementFiles.length }} 份附件</span>
+                <span>资方核算金额：¥{{ amount(form.statementAmount) }}</span>
+                <span :class="{ 'amount-difference': hasStatementDifference }">对账差异：¥{{ amount(statementDifference) }}</span>
+              </div>
+              <el-table v-if="form.statementContracts.length" :data="form.statementContracts" border stripe max-height="520">
+                <el-table-column prop="confirmContractNo" label="确认函合同号" min-width="150"></el-table-column>
+                <el-table-column label="账单应付（元）" width="145" align="right"><template slot-scope="scope">{{ amount(scope.row.paymentAmount) }}</template></el-table-column>
+                <el-table-column label="账单本次还本（元）" width="145" align="right" show-overflow-tooltip><template slot-scope="scope">{{ amount(scope.row.principalAmount) }}</template></el-table-column>
+              </el-table>
+              <div class="section-title">财务打款凭证</div>
+              <div class="payment-progress">
+                <span>应付合计：¥{{ amount(paymentTargetAmount) }}</span>
+                <span>累计已付：¥{{ amount(form.paidPaymentAmount) }}</span>
+                <strong>剩余应付：¥{{ amount(form.remainingPaymentAmount) }}</strong>
+                <el-button v-if="!dataScopeReadonly && Number(form.workflowStatus) === 2" size="small" type="primary" @click="openPaymentVoucherDialog">新增打款凭证</el-button>
+              </div>
+              <el-table :data="form.paymentVoucherList || []" border stripe size="mini" max-height="180">
+                <el-table-column prop="sortNo" label="序号" width="60" align="center"></el-table-column>
+                <el-table-column prop="voucherNo" label="凭证编号" width="145"></el-table-column>
+                <el-table-column label="打款日期" width="110"><template slot-scope="scope">{{ dateOnly(scope.row.paymentDate) }}</template></el-table-column>
+                <el-table-column prop="bankSerialNo" label="银行流水单号" min-width="190" show-overflow-tooltip></el-table-column>
+                <el-table-column prop="bankName" label="水单银行" min-width="170" show-overflow-tooltip></el-table-column>
+                <el-table-column label="识别金额" width="110" align="right"><template slot-scope="scope">{{ amount(scope.row.recognizedAmount) }}</template></el-table-column>
+                <el-table-column label="确认金额" width="110" align="right"><template slot-scope="scope">{{ amount(scope.row.confirmedAmount) }}</template></el-table-column>
+                <el-table-column label="涉及确认函" min-width="220" show-overflow-tooltip><template slot-scope="scope">{{ voucherContracts(scope.row) }}</template></el-table-column>
+                <el-table-column label="原件" width="180"><template slot-scope="scope"><el-tag v-if="scope.row.sharedPaymentId" size="mini">共用</el-tag> <el-button type="text" @click="downloadPaymentVoucher(scope.row)">{{ scope.row.fileName || '下载凭证' }}</el-button></template></el-table-column>
+              </el-table>
+            </template>
+          </div>
         </div>
       </div>
 
@@ -1294,16 +1294,32 @@ export default {
 .settlement-date-tip { margin-top: 3px; color: #909399; font-size: 12px; line-height: 16px; }
 .statement-files-scroll-section { padding: 0 12px 12px; }
 .statement-files-tip { margin: 5px 0; color: #909399; font-size: 12px; line-height: 18px; }
-.mod-fee-reconciliation /deep/ .batch-settlement-dialog { max-width: calc(100vw - 24px); }
+.mod-fee-reconciliation /deep/ .batch-settlement-dialog {
+  display: flex;
+  flex-direction: column;
+  height: 96vh;
+  max-width: calc(100vw - 24px);
+  margin-bottom: 0;
+}
+.mod-fee-reconciliation /deep/ .batch-settlement-dialog > .el-dialog__header,
+.mod-fee-reconciliation /deep/ .batch-settlement-dialog > .el-dialog__footer {
+  flex: 0 0 auto;
+}
+.mod-fee-reconciliation /deep/ .batch-settlement-dialog > .el-dialog__body {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  padding: 12px 20px;
+}
 .reconciliation-form-grid { display: flex; flex-wrap: wrap; }
 .reconciliation-form-grid > .el-col { min-width: 0; }
 .scan-fee-tip { margin-top: 3px; color: #909399; font-size: 12px; line-height: 18px; }
 .action-locked-tip { color: #e6a23c; font-size: 12px; }
-.reconciliation-dialog-body { display: flex; flex-direction: column; height: 72vh; min-height: 520px; overflow: hidden; }
+.reconciliation-dialog-body { display: flex; flex-direction: column; flex: 1; min-width: 0; min-height: 0; }
 .reconciliation-scroll-area { flex: 1; min-height: 0; overflow-x: hidden; overflow-y: auto; padding-right: 4px; }
-.reconciliation-dock { flex: 0 0 auto; padding: 0 12px 2px; border-top: 1px solid #dfe6e4; background: #fff; box-shadow: 0 -5px 12px rgba(24, 65, 58, 0.08); }
-.reconciliation-dock .section-title { margin-top: 10px; }
-.reconciliation-dock .el-form-item { margin-bottom: 8px; }
+.reconciliation-followup { padding: 0 12px 8px; border-top: 1px solid #dfe6e4; }
+.reconciliation-followup .section-title { margin-top: 10px; }
+.reconciliation-followup .el-form-item { margin-bottom: 8px; }
 .confirmed-statement-bar { display: flex; align-items: center; gap: 18px; min-height: 38px; padding-top: 5px; color: #606266; }
 .confirmed-statement-bar strong { color: #303133; }
 .payment-progress { display: flex; align-items: center; gap: 24px; margin-bottom: 9px; color: #606266; }
