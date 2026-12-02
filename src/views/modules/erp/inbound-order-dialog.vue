@@ -160,10 +160,17 @@
           <el-button size="mini" @click="archiveDialogVisible = true">
             查看归档原件（{{ (dataForm.fileList || []).length }}）
           </el-button>
+          <el-button v-if="dataForm.id && isAuth('erp:tradeorder:info')" size="mini" @click="openBoxPhotos">
+            查看外箱照片
+          </el-button>
           <el-button size="mini" @click="expenseDialogVisible = true">
             查看关联支出费用（{{ (dataForm.expenseList || []).length }}）
           </el-button>
         </div>
+
+        <el-form-item v-if="visible && !readonly && !dataForm.id && !detailLoading" label="外箱照片" required>
+          <inbound-box-photo-picker ref="newBoxPhotos" :disabled="saveLoading"></inbound-box-photo-picker>
+        </el-form-item>
 
         <div class="sku-title-row">
           <div class="sub-title">SKU明细</div>
@@ -372,6 +379,7 @@
       <div v-if="dataForm.receiptDifferenceReason">差异原因：{{ dataForm.receiptDifferenceReason }}</div>
       <span slot="footer"><el-button @click="receiptCheckVisible = false">关闭</el-button><el-button v-if="!readonly" type="primary" @click="applyReceiptCheck">确认实收明细</el-button></span>
     </el-dialog>
+    <inbound-box-photos-dialog ref="savedBoxPhotos" @changed="$emit('refreshDataList')"></inbound-box-photos-dialog>
     <el-dialog
       title="归档原件"
       append-to-body
@@ -474,8 +482,10 @@
 
 <script>
 import WarehouseItemCounts from './warehouse-item-counts'
+import InboundBoxPhotoPicker from './inbound-box-photo-picker'
+import InboundBoxPhotosDialog from './inbound-box-photos-dialog'
 export default {
-  components: { WarehouseItemCounts },
+  components: { WarehouseItemCounts, InboundBoxPhotoPicker, InboundBoxPhotosDialog },
   data () {
     return {
       visible: false,
@@ -1375,6 +1385,10 @@ export default {
       })
       this.receiptCheckVisible = false
     },
+    openBoxPhotos () {
+      const editable = this.isAuth('erp:tradeorder:update') && !this.dataScopeReadonly
+      this.$refs.savedBoxPhotos.open(this.dataForm.id, this.dataForm.contractNo, editable)
+    },
     dataFormSubmit () {
       if (this.readonly || this.saveLoading) {
         return
@@ -1385,6 +1399,11 @@ export default {
         }
         if (this.$refs.warehouseCounts && !await this.$refs.warehouseCounts.validate()) return false
         if (this.saveLoading || this.visible === false || this._isDestroyed) return false
+        const picker = this.$refs.newBoxPhotos
+        if (!this.dataForm.id && (!picker || !picker.photos.length)) {
+          this.$message.error('请至少上传一张外箱照片')
+          return false
+        }
         const itemList = this.dataForm.itemList || []
         const invalidProductRow = itemList.find(item => !item.productId || !String(item.productCode || '').trim())
         if (invalidProductRow) {
@@ -1449,11 +1468,12 @@ export default {
             return
           }
         }
-        this.$http({
-          url: this.$http.adornUrl(`/erp/inbound/${this.dataForm.id ? 'update' : 'save'}`),
+        const request = this.dataForm.id ? {
+          url: this.$http.adornUrl('/erp/inbound/update'),
           method: 'post',
           data: this.$http.adornData(payload)
-        }).then(({ data }) => {
+        } : this.newInboundPhotoRequest(payload, picker)
+        this.$http(request).then(({ data }) => {
           if (data && data.code === 0) {
             this.$message.success('保存成功')
             this.visible = false
@@ -1466,6 +1486,17 @@ export default {
           this.saveLoading = false
         })
       })
+    },
+    newInboundPhotoRequest (payload, picker) {
+      const data = new FormData()
+      data.append('order', new Blob([JSON.stringify(payload)], { type: 'application/json' }))
+      picker.appendTo(data)
+      return {
+        url: this.$http.adornUrl('/erp/inbound/save-with-box-photos'),
+        method: 'post',
+        data,
+        headers: { 'Content-Type': 'multipart/form-data' }
+      }
     },
     buildSubmitData () {
       return Object.assign({}, this.dataForm, {

@@ -43,6 +43,17 @@
           </el-tag>
         </template>
       </el-table-column>
+      <el-table-column label="外箱照片" width="135" align="center">
+        <template slot-scope="{ row }">
+          <span v-if="!row.id">—</span>
+          <el-button v-else-if="row.boxPhotoCount > 0 && isAuth('erp:tradeorder:info')" type="text" size="small"
+            @click="openBoxPhotos(row)">查看照片（{{ row.boxPhotoCount }}）</el-button>
+          <span v-else-if="row.boxPhotoCount > 0">{{ row.boxPhotoCount }} 张</span>
+          <el-button v-else-if="canSupplementBoxPhotos && isAuth('erp:tradeorder:info')" type="text" size="small"
+            @click="openBoxPhotos(row)">待补录</el-button>
+          <el-tag v-else type="warning" size="small">待补录</el-tag>
+        </template>
+      </el-table-column>
       <el-table-column fixed="right" label="操作" width="230" align="center">
         <template slot-scope="scope">
           <div class="action-wrap">
@@ -80,6 +91,8 @@
     <warehouse-count-supplement-dialog v-if="isAuth('erp:tradeorder:update') && !dataScopeReadonly"
                                        ref="countSupplement"></warehouse-count-supplement-dialog>
 
+    <inbound-box-photos-dialog ref="boxPhotos" @changed="getDataList"></inbound-box-photos-dialog>
+
     <inbound-order-dialog
       v-if="dialogVisible"
       ref="dialog"
@@ -99,11 +112,13 @@
 
 <script>
 import InboundOrderDialog from './inbound-order-dialog'
+import InboundBoxPhotosDialog from './inbound-box-photos-dialog'
 import InboundUploadDialog from './inbound-upload-dialog'
 import WarehouseCountSupplementDialog from './warehouse-count-supplement-dialog'
 
 export default {
   components: {
+    InboundBoxPhotosDialog,
     InboundOrderDialog,
     InboundUploadDialog,
     WarehouseCountSupplementDialog
@@ -130,7 +145,13 @@ export default {
   activated () {
     this.getDataList()
   },
+  computed: {
+    canSupplementBoxPhotos () { return this.isAuth('erp:tradeorder:update') && !this.dataScopeReadonly }
+  },
   methods: {
+    openBoxPhotos (row) {
+      if (row.id) this.$refs.boxPhotos.open(row.id, row.contractNo, this.canSupplementBoxPhotos)
+    },
     exportProducts () {
       if (this.exportLoading || !this.isAuth('erp:tradeorder:export')) return
       this.exportLoading = true
