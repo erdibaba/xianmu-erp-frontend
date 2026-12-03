@@ -84,6 +84,9 @@
                 <el-table-column label="可售KG" width="120" align="right"><template slot-scope="s">{{ weight(s.row.availableWeight) }}</template></el-table-column>
                 <el-table-column label="占用未出库KG" width="135" align="right"><template slot-scope="s">{{ weight(s.row.onSaleWeight) }}</template></el-table-column>
                 <el-table-column prop="expiryDate" label="最早剩余效期" width="130"></el-table-column>
+                <el-table-column label="发票状态" width="100">
+                  <template slot-scope="s"><el-button v-if="s.row.confirmSkuInvoiceId" size="small" type="text" @click="$refs.confirmSkuInvoice.open(s.row.confirmSkuInvoiceId, detail.confirm.confirmId)">已开票</el-button></template>
+                </el-table-column>
               </el-table>
               <h4>剩余库存来源</h4>
               <el-table :data="detail.lots" border stripe height="470" size="small">
@@ -127,11 +130,13 @@
         </template>
       </div>
     </el-dialog>
+    <confirm-sku-invoice-detail ref="confirmSkuInvoice"></confirm-sku-invoice-detail>
   </div>
 </template>
 
 <script>
 import { saveOutboundBill as saveWorkbook } from '@/utils/outbound-bill-download'
+import ConfirmSkuInvoiceDetail from './confirm-sku-invoice-detail'
 
 const phases = [
   { key: 'FUTURES_NOT_INBOUND', title: '期货-未入库', note: '付款状态按本确认函已确认打款判断' },
@@ -142,6 +147,7 @@ const phases = [
 const blankDetail = () => ({ confirm: null, products: [], lots: [], batches: [] })
 const blankBatch = () => ({ batch: null, rows: [], fees: [], totals: {}, notice: '' })
 export default {
+  components: { ConfirmSkuInvoiceDetail },
   data () {
     return {
       loading: false,
