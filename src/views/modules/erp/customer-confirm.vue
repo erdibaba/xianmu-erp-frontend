@@ -318,7 +318,9 @@ export default {
     SalesExportTasks
   },
   computed: {
-    canExportConfirm () { return !this.dataScopeReadonly && this.isAuth('erp:tradeorder:list') }
+    canExportConfirm () {
+      return !this.dataScopeReadonly && this.isAuth('erp:tradeorder:list') && this.isAuth('erp:presale:confirm:export')
+    }
   },
   data () {
     return {

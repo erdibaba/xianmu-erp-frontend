@@ -30,7 +30,14 @@ async function run () {
     $refs: { confirmExportTasks: { submit: p => { submitted = p } } }
   })
   assert.strictEqual(submitted.keyword, 'B235443/1')
-  assert.strictEqual(page.options.computed.canExportConfirm.call({ dataScopeReadonly: true, isAuth: () => true }), false)
+  const list = 'erp:tradeorder:list'
+  const permission = 'erp:presale:confirm:export'
+  const canExport = (perms, dataScopeReadonly = false) =>
+    page.options.computed.canExportConfirm.call({ dataScopeReadonly, isAuth: key => perms.includes(key) })
+  assert.strictEqual(canExport([list]), false)
+  assert.strictEqual(canExport([permission]), false)
+  assert.strictEqual(canExport([list, permission], true), false)
+  assert.strictEqual(canExport([list, permission]), true)
 
   const requests = []
   const http = async config => {
