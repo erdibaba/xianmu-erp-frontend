@@ -602,6 +602,20 @@
                           </el-input>
                         </template>
                       </el-table-column>
+                      <el-table-column label="分效期重量（KG）" min-width="132" align="right">
+                        <template slot-scope="batchScope">
+                          <span v-if="readonly">{{ formatPackingBatchWeight(batchScope.row.weight) }}</span>
+                          <el-input-number
+                            v-else
+                            v-model="batchScope.row.weight"
+                            :min="0"
+                            :precision="2"
+                            :controls="false"
+                            size="mini"
+                            style="width: 100%;">
+                          </el-input-number>
+                        </template>
+                      </el-table-column>
                       <el-table-column label="操作" width="150" align="center">
                         <template slot-scope="batchScope">
                           <el-button
@@ -617,6 +631,9 @@
                         </template>
                       </el-table-column>
                     </el-table>
+                    <div v-if="packingBatchWeightWarning(scope.row)" class="packing-summary-warning" role="status">
+                      {{ packingBatchWeightWarning(scope.row) }}
+                    </div>
                   </template>
                 </el-table-column>
                 <el-table-column label="#" width="50" align="center">
@@ -875,6 +892,7 @@
 </template>
 
 <script>
+import { formatPackingBatchWeight, packingBatchWeightWarning } from './packing-batch-weight'
 import PresaleUploadDialog from './presale-upload-dialog'
 
 function defaultEstimateItem () {
@@ -2016,6 +2034,8 @@ export default {
       const time = new Date(value).getTime()
       return isNaN(time) ? Number.MAX_SAFE_INTEGER : time
     },
+    formatPackingBatchWeight,
+    packingBatchWeightWarning,
     recalculatePackingItemFromBatches (row) {
       const batchList = row.batchList || []
       if (!batchList.length) {
@@ -2360,16 +2380,36 @@ export default {
           this.saveLoading = false
         })
       }
-      if (payload.confirmInfo && this.$refs.confirmForm) {
-        this.$refs.confirmForm.validate((valid) => {
-          if (!valid) {
-            return
-          }
+      const validateAndSubmit = () => {
+        if (payload.confirmInfo && this.$refs.confirmForm) {
+          this.$refs.confirmForm.validate(valid => {
+            if (valid) submitRequest()
+          })
+        } else {
           submitRequest()
+        }
+      }
+      const packing = payload.packingInfo
+      const warnings = packing && !packing.coreLocked ? (packing.itemList || []).map(packingBatchWeightWarning).filter(Boolean) : []
+      if (warnings.length) {
+        const details = warnings.slice(0, 3).join('；')
+        const remaining = warnings.length > 3 ? `；另有 ${warnings.length - 3} 项，可展开核对` : ''
+        this.saveLoading = true
+        this.$confirm(`${details}${remaining}。请按装箱单原件核对，确认继续保存吗？`, '装箱单重量核对', {
+          type: 'warning',
+          confirmButtonText: '仍然保存',
+          cancelButtonText: '返回核对',
+          closeOnClickModal: false
+        }).then(() => {
+          this.saveLoading = false
+          validateAndSubmit()
+        }, () => {
+          this.saveLoading = false
+          this.activeTab = 'packing'
         })
         return
       }
-      submitRequest()
+      validateAndSubmit()
     }
   }
 }
