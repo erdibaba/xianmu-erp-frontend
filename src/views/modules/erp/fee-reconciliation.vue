@@ -44,7 +44,6 @@
         </template>
       </el-table-column>
       <el-table-column prop="saleOrderNo" label="销售单号" width="155" show-overflow-tooltip></el-table-column>
-      <el-table-column prop="customerName" label="客户" min-width="180" show-overflow-tooltip></el-table-column>
       <el-table-column label="核算日期" width="115" align="center">
         <template slot-scope="scope">{{ dateOnly(scope.row.settlementDate) }}</template>
       </el-table-column>
@@ -54,6 +53,8 @@
       <el-table-column label="资方核算金额" width="135" align="right">
         <template slot-scope="scope">{{ amount(scope.row.statementAmount) }}</template>
       </el-table-column>
+      <el-table-column prop="stockFunderNames" label="出资方" min-width="165" show-overflow-tooltip></el-table-column>
+      <el-table-column prop="customerName" label="客户" min-width="180" show-overflow-tooltip></el-table-column>
       <el-table-column prop="secondaryPartnerSalesChannel" label="二批商销售渠道" min-width="150" show-overflow-tooltip></el-table-column>
       <el-table-column prop="ownershipName" label="货权" min-width="180" show-overflow-tooltip></el-table-column>
       <el-table-column label="状态" width="120" align="center">
