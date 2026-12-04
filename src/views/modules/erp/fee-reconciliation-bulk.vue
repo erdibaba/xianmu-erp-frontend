@@ -18,6 +18,13 @@
         </el-select>
       </el-form-item>
       <el-form-item label="货权"><el-input v-model="ownership" clearable @keyup.enter.native="search"></el-input></el-form-item>
+      <el-form-item v-if="stage === '0'" label="对账状态">
+        <el-select v-model="bulkMatchStatus" style="width:115px" @change="search">
+          <el-option label="全部" value="ALL"></el-option>
+          <el-option label="待对账" value="PENDING"></el-option>
+          <el-option label="已对账" value="COMPLETED"></el-option>
+        </el-select>
+      </el-form-item>
       <el-form-item label="出库日期">
         <el-date-picker v-model="dates" type="daterange" value-format="yyyy-MM-dd"
           range-separator="至" start-placeholder="开始日期" end-placeholder="结束日期"></el-date-picker>
@@ -30,7 +37,7 @@
       <el-button size="small" :disabled="!rows.length || busy" @click="togglePage(!allOnPage)">{{ allOnPage ? '取消本页' : '全选本页' }}</el-button>
       <el-button size="small" :disabled="!funder || busy || total === 0" @click="selectAll">全选查询结果</el-button>
       <el-button size="small" :disabled="!count || busy" @click="clearSelection">清空选择</el-button>
-      <span>已选 {{ count }} 批</span>
+      <span>已选 {{ count }} 批<span v-if="stage === '0' && completedSelected">（{{ completedSelected }} 批已对账，仅核对）</span></span>
       <el-button v-if="stage === '1'" type="primary" size="small" :disabled="!count || busy" @click="confirmSaved">批量确认核对</el-button>
       <el-button v-if="stage === '2'" type="primary" size="small" :disabled="!count || busy" @click="openPayment">新增打款凭证</el-button>
     </div>
@@ -43,8 +50,14 @@
       <el-table-column prop="saleOrderNo" label="销售单号" width="155" show-overflow-tooltip></el-table-column>
       <el-table-column prop="confirmContractNos" label="确认函合同号" min-width="170" show-overflow-tooltip></el-table-column>
       <el-table-column prop="ownershipName" label="货权" min-width="170" show-overflow-tooltip></el-table-column>
-      <el-table-column v-if="stage !== '0'" prop="settlementDate" label="结算日" width="115"></el-table-column>
-      <el-table-column prop="workflowStatusName" label="状态" width="120"></el-table-column>
+      <el-table-column prop="settlementDate" label="原结算日" width="115" v-if="stage === '0'"></el-table-column>
+      <el-table-column v-else prop="settlementDate" label="结算日" width="115"></el-table-column>
+      <el-table-column label="对账状态" width="116">
+        <template slot-scope="scope">
+          <el-tag v-if="stage === '0' && completed(scope.row)" type="info" size="small">已对账</el-tag>
+          <span v-else>{{ scope.row.workflowStatusName }}</span>
+        </template>
+      </el-table-column>
       <el-table-column prop="funderSaleContractNos" label="资方销售订单合同号" min-width="210" show-overflow-tooltip></el-table-column>
     </el-table>
     <el-pagination :current-page="page" :page-size="20" :total="total" layout="total, prev, pager, next" @current-change="loadPage"></el-pagination>
@@ -65,6 +78,7 @@
           <span>已归集 ¥{{ amount(Number(preview.excelTotal) - Number(preview.pendingExcel)) }}</span>
           <span>待分摊或匹配 ¥{{ amount(preview.pendingExcel) }}</span>
           <span>通过 {{ passIds.length }} 批</span>
+          <span v-if="completedSelected">已对账，仅核对 {{ completedMatched }} / {{ completedSelected }} 批一致</span>
           <el-button v-if="contractPendingCount || bindingsDirty" type="text" @click="resultTab = 'goods'">合同号归属待确认 {{ contractPendingCount }} 批</el-button>
           <el-button v-if="bindingsDirty" type="primary" size="mini" :disabled="busy" @click="runPreview">重新核对合同号归属</el-button>
         </div>
@@ -80,13 +94,14 @@
             </div>
             <el-table :data="batchResults" border stripe size="small" max-height="490">
               <el-table-column width="52" align="center">
-                <template slot-scope="scope"><el-checkbox :value="saveIds.indexOf(scope.row.batchId) >= 0" :disabled="!scope.row.passed || scope.row.contractBindingRequired || bindingsDirty || busy" @change="toggleSave(scope.row.batchId, $event)"></el-checkbox></template>
+                <template slot-scope="scope"><el-checkbox :value="saveIds.indexOf(scope.row.batchId) >= 0" :disabled="scope.row.completed || !scope.row.passed || scope.row.contractBindingRequired || bindingsDirty || busy" @change="toggleSave(scope.row.batchId, $event)"></el-checkbox></template>
               </el-table-column>
               <el-table-column prop="batchNo" label="出库批次号" width="150"></el-table-column>
               <el-table-column prop="outboundDate" label="出库日期" width="120"></el-table-column>
+              <el-table-column label="对账状态" width="100"><template slot-scope="scope">{{ scope.row.completed ? '已对账' : '待对账' }}</template></el-table-column>
               <el-table-column label="Excel 已归集金额" width="145" align="right"><template slot-scope="scope">{{ amount(scope.row.excelAmount) }}</template></el-table-column>
-              <el-table-column label="ERP 预计应付" width="135" align="right"><template slot-scope="scope">{{ amount(scope.row.erpAmount) }}</template></el-table-column>
-              <el-table-column label="整批差额" width="120" align="right"><template slot-scope="scope">{{ scope.row.passed ? '0.00' : '见货品核对' }}</template></el-table-column>
+              <el-table-column label="ERP 核对金额" width="135" align="right"><template slot-scope="scope">{{ amount(scope.row.erpAmount) }}</template></el-table-column>
+              <el-table-column label="整批差额" width="120" align="right"><template slot-scope="scope">{{ scope.row.matched || scope.row.passed ? '0.00' : '见货品核对' }}</template></el-table-column>
               <el-table-column prop="status" label="核对结果" min-width="210"></el-table-column>
               <el-table-column label="资方销售订单合同号" min-width="210" show-overflow-tooltip>
                 <template slot-scope="scope">{{ contractText(scope.row.funderSaleContractNos) }}</template>
@@ -101,6 +116,7 @@
                 <template slot-scope="scope">
                   <el-table :data="scope.row.details" border size="mini">
                     <el-table-column prop="batchNo" label="出库批次号" width="150" show-overflow-tooltip></el-table-column>
+                    <el-table-column label="对账状态" width="95"><template slot-scope="item">{{ item.row.completed ? '已对账' : '待对账' }}</template></el-table-column>
                     <el-table-column prop="contract" label="ERP 确认函" min-width="180"></el-table-column>
                     <el-table-column prop="factory" label="ERP 厂号" width="90"></el-table-column>
                     <el-table-column prop="boxes" label="结算箱数" width="105"></el-table-column>
@@ -119,7 +135,7 @@
               <el-table-column label="重量 KG Excel / ERP" width="170"><template slot-scope="scope">{{ Number(scope.row.excelWeight).toFixed(3) }} / {{ scope.row.details.length ? Number(scope.row.erpWeight).toFixed(3) : '—' }}</template></el-table-column>
               <el-table-column label="Excel 应回款" width="125" align="right"><template slot-scope="scope">{{ amount(scope.row.excelAmount) }}</template></el-table-column>
               <el-table-column label="ERP 应付" width="110" align="right"><template slot-scope="scope">{{ scope.row.details.length ? amount(scope.row.erpAmount) : '—' }}</template></el-table-column>
-              <el-table-column label="差额 ERP－Excel" width="140" align="right"><template slot-scope="scope">{{ scope.row.details.length ? amount(cents(scope.row.erpAmount - scope.row.excelAmount) / 100) : '—' }}</template></el-table-column>
+              <el-table-column label="差额 ERP－Excel" width="140" align="right"><template slot-scope="scope">{{ scope.row.details.length && scope.row.erpAmount != null ? amount(cents(scope.row.erpAmount - scope.row.excelAmount) / 100) : '—' }}</template></el-table-column>
               <el-table-column prop="status" label="结果" width="190"></el-table-column>
               <el-table-column label="确认匹配厂号" width="160">
                 <template slot-scope="scope">
@@ -141,7 +157,7 @@
                     </div>
                     <div v-if="(scope.row.unassignedSaleContracts || []).length" class="contract-source contract-warning">未分配：{{ contractText(scope.row.unassignedSaleContracts) }}</div>
                     <div v-for="batch in bindingBatches(scope.row.details)" :key="batch.batchId" class="contract-binding-row">
-                      <span>{{ batch.batchNo }}</span>
+                      <span>{{ batch.batchNo }}{{ batch.completed ? '（已对账，仅核对）' : '' }}</span>
                       <el-select multiple size="mini" collapse-tags :disabled="busy" :value="bindingValue(scope.row, batch.batchId)" placeholder="确认对应合同号"
                         @change="setContractBinding(scope.row, batch.batchId, $event)">
                         <el-option v-for="contract in scope.row.saleContracts" :key="contract" :label="contract" :value="contract"></el-option>
@@ -218,6 +234,7 @@ export default {
       wind,
       funder: '',
       stage: '0',
+      bulkMatchStatus: 'ALL',
       ownership: '',
       dates: [],
       keyword: '',
@@ -245,8 +262,10 @@ export default {
   computed: {
     count () { return Object.keys(this.selected).length },
     allOnPage () { return this.rows.length > 0 && this.rows.every(row => !!this.selected[this.keyFor(row)]) },
-    canPreview () { return this.funder && this.count > 0 && this.settlementDate && this.excel },
-    passIds () { return this.preview ? this.preview.batches.filter(row => row.passed && !row.contractBindingRequired).map(row => row.batchId) : [] },
+    completedSelected () { return Object.values(this.selected).filter(this.completed).length },
+    completedMatched () { return this.preview ? this.preview.batches.filter(row => row.completed && row.matched).length : 0 },
+    canPreview () { return this.funder && this.count > 0 && (this.settlementDate || this.completedSelected === this.count) && this.excel },
+    passIds () { return this.preview ? this.preview.batches.filter(row => !row.completed && row.passed && !row.contractBindingRequired).map(row => row.batchId) : [] },
     contractPendingCount () { return this.preview ? this.preview.batches.filter(row => row.passed && row.contractBindingRequired).length : 0 },
     batchResults () {
       if (!this.preview) return []
@@ -254,8 +273,9 @@ export default {
       this.preview.batches.forEach(row => { calculated[row.batchId] = row })
       return Object.values(this.selected).map(row => {
         const result = calculated[row.outboundBatchId]
+        const completed = this.completed(row) || (this.preview.completedBatchIds || []).includes(row.outboundBatchId)
         return Object.assign({ batchId: row.outboundBatchId, batchNo: row.batchNo, outboundDate: row.outboundDate },
-          result || { passed: false, status: this.preview.blocked[row.outboundBatchId] || '待核对' })
+          result || { completed, passed: false, status: this.preview.blocked[row.outboundBatchId] || '待核对' })
       })
     },
     goods () { return this.preview.groups.filter(row => !this.differencesOnly || row.status !== '一致' || (row.unresolvedBatchIds || []).length || (this.bindingsDirty && row.contractBindingRequired)) },
@@ -272,6 +292,7 @@ export default {
   },
   methods: {
     cents,
+    completed (row) { return Number(row.workflowStatus) === 3 },
     amount (value) { return value == null ? '—' : Number(value).toFixed(2) },
     involvedBatchNos (details) {
       const batchNos = (details || []).map(row => String(row.batchNo || '').trim()).filter(Boolean)
@@ -283,7 +304,9 @@ export default {
       ;(details || []).forEach(row => { byId[row.batchId] = row })
       return Object.values(byId)
     },
-    bindingValue (row, batchId) { return (this.contractBindings[row.rows[0]] || {})[batchId] || [] },
+    bindingValue (row, batchId) {
+      return (this.contractBindings[row.rows[0]] || {})[batchId] || (row.referenceSaleContracts || {})[batchId] || []
+    },
     setContractBinding (row, batchId, values) {
       const rowNo = row.rows[0]
       if (!this.contractBindings[rowNo]) this.$set(this.contractBindings, rowNo, {})
@@ -327,6 +350,7 @@ export default {
         page,
         limit,
         workflowStatus: this.stage,
+        bulkMatchStatus: this.stage === '0' ? this.bulkMatchStatus : '',
         reconciliationFunder: this.funder,
         actionEnabledOnly: true,
         bulkReconciliation: this.stage === '1',
@@ -397,7 +421,8 @@ export default {
       }))
     },
     toggleSave (id, checked) {
-      this.saveIds = checked ? this.saveIds.concat(id) : this.saveIds.filter(value => value !== id)
+      this.saveIds = this.saveIds.filter(value => value !== id)
+      if (checked && this.passIds.includes(id)) this.saveIds.push(id)
     },
     save () {
       this.run(() => this.request(root + '/bulk/save', 'post', null, this.matchingPayload(true))).then(body => {

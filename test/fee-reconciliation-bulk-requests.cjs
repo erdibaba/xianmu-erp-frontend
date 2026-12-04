@@ -49,6 +49,7 @@ async function run () {
   assert.strictEqual(list.method, 'get')
   assert.strictEqual(list.params.reconciliationFunder, vm.wind)
   assert.strictEqual(list.params.page, 1)
+  assert.strictEqual(list.params.bulkMatchStatus, 'ALL')
 
   await vm.request(root + '/bulk/confirm', 'post', null, [12])
   assert.strictEqual(requests[1].headers['Content-Type'], 'application/json; charset=utf-8')
@@ -60,8 +61,25 @@ async function run () {
   assert.strictEqual(requests[2].headers['Content-Type'], 'multipart/form-data')
   assert.strictEqual(requests[2].data, payload)
 
-  assert.deepStrictEqual(requests.map(request => request.headers.token), Array(3).fill('test-token'))
-  console.log('PASS: funder search, JSON confirmation and multipart preview preserve authentication')
+  vm.bulkMatchStatus = 'COMPLETED'
+  await vm.query(1, 20)
+  assert.strictEqual(requests[3].params.bulkMatchStatus, 'COMPLETED')
+  vm.stage = '2'
+  await vm.query(1, 20)
+  assert.strictEqual(requests[4].params.workflowStatus, '2')
+  assert.strictEqual(requests[4].params.bulkMatchStatus, '')
+
+  vm.preview = { batches: [
+    { batchId: 12, passed: true, completed: true },
+    { batchId: 13, passed: true, completed: false }
+  ] }
+  vm.passIds = component.computed.passIds.call(vm)
+  assert.deepStrictEqual(vm.passIds, [13])
+  vm.toggleSave(12, true)
+  vm.toggleSave(13, true)
+  assert.deepStrictEqual(vm.saveIds, [13])
+  assert.deepStrictEqual(requests.map(request => request.headers.token), Array(5).fill('test-token'))
+  console.log('PASS: status filtering, read-only completed rows and authenticated requests')
 }
 
 run().catch(error => {
