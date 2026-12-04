@@ -10,7 +10,7 @@
     <div class="sales-export-content">
       <div class="export-intro">
         <strong>后台生成，不影响继续操作</strong>
-        <p>{{ description }}</p>
+        <p>{{ description || salesDescription }}</p>
         <span>任务和文件保留7天，刷新页面后仍可查看。</span>
       </div>
       <div class="export-list-heading"><span>我的导出任务</span><el-button type="text" icon="el-icon-refresh" :loading="jobsLoading" @click="loadJobs">刷新</el-button></div>
@@ -34,12 +34,19 @@ export default {
     endpoint: { type: String, default: '/erp/saleorder/export/jobs' },
     title: { type: String, default: '销售数据导出任务' },
     fileName: String,
-    description: { type: String, default: '包含销售明细、出库明细、销售单未出库货物明细。前两个Sheet按提交时的查询条件，未出库货物明细全量导出，均受账号数据权限限制。' },
+    description: String,
     emptyText: { type: String, default: '暂无任务，点击“导出销售数据”开始生成。' },
     showKeyword: Boolean
   },
   data () {
     return { visible: false, jobs: [], jobsLoading: false, submitting: false, error: '', timer: null, active: true, downloading: {} }
+  },
+  computed: {
+    salesDescription () {
+      return this.isAuth('erp:reports:pending-sales:export')
+        ? '销售明细、出库明细按提交时的查询条件导出；另包含权限范围内的全量未出库货物明细。'
+        : '包含销售明细、出库明细，按提交时的查询条件和账号数据权限导出。'
+    }
   },
   created () { this.loadJobs() },
   activated () { this.active = true; this.loadJobs() },

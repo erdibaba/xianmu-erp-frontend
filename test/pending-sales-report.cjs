@@ -20,6 +20,34 @@ async function run () {
   assert.deepStrictEqual(compiler.compile(compiler.parseComponent(parent).template.content).errors, [])
   assert.ok(!parent.includes('<pending-sales-report'))
   assert.ok(!parent.includes("import PendingSalesReport"))
+  const daily = new Function(compiler.parseComponent(parent).script.content.replace('export default', 'return'))()
+  const permission = 'erp:reports:pending-sales:export'
+  const generalPermissions = ['erp:reports:list', 'erp:reports:export']
+  const allowed = p => generalPermissions.includes(p) || p === permission
+  assert.strictEqual(component.computed.canExport.call({ isAuth: p => generalPermissions.includes(p) }), false)
+  assert.strictEqual(component.computed.canExport.call({ isAuth: allowed }), true)
+  const submitted = [], warnings = []
+  const dailyVm = {
+    ...daily.data(),
+    canExportReports: true,
+    canExportPending: daily.computed.canExportPending.call({ isAuth: p => generalPermissions.includes(p) }),
+    $http: async request => { submitted.push(request.data); return { data: { code: 0 } } },
+    $message: { success () {}, warning: message => warnings.push(message) },
+    loadExportJobs: async () => {}
+  }
+  dailyVm.$http.adornUrl = x => x; dailyVm.$http.adornData = x => x
+  const keys = () => daily.computed.availableSheetOptions.call(dailyVm).map(option => option.key)
+  const retry = { sheets: ['detail', 'pending'], pendingKeyword: 'XH1' }
+  assert.deepStrictEqual(keys(), ['detail', 'summary', 'sales'])
+  await daily.methods.submitExportJob.call(dailyVm, retry)
+  assert.deepStrictEqual(submitted[0], { sheets: ['detail'] })
+  await daily.methods.submitExportJob.call(dailyVm, { sheets: ['pending'] })
+  assert.strictEqual(warnings.length, 1)
+  assert.strictEqual(submitted.length, 1)
+  dailyVm.canExportPending = daily.computed.canExportPending.call({ isAuth: allowed })
+  assert.deepStrictEqual(keys(), ['detail', 'summary', 'sales', 'pending'])
+  await daily.methods.submitExportJob.call(dailyVm, retry)
+  assert.deepStrictEqual(submitted[1], retry)
   const good = fixture({ data: new Blob(['PKmockxlsx']) })
   assert.deepStrictEqual(good.vm.buildParams(), { keyword: '', customerName: '', createdDateStart: '', createdDateEnd: '' })
   assert.strictEqual(component.computed.canExport.call({ isAuth: p => p === 'erp:reports:list' }), false)

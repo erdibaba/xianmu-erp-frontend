@@ -31,7 +31,9 @@ const readText = blob => blob.text ? blob.text() : new Promise((resolve, reject)
 export default {
   data () { return { form: defaults(), exporting: false } },
   computed: {
-    canExport () { return this.isAuth('erp:reports:list') && this.isAuth('erp:reports:export') }
+    canExport () {
+      return this.isAuth('erp:reports:list') && this.isAuth('erp:reports:export') && this.isAuth('erp:reports:pending-sales:export')
+    }
   },
   methods: {
     reset () { this.form = defaults() },

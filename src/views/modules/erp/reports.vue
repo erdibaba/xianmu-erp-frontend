@@ -27,7 +27,7 @@
       </el-form-item>
       </el-form>
       <div class="filter-note"><i class="el-icon-info"></i><span>日期包含起止日，两组批次日期取交集。产品筛选仅统计匹配明细及其分摊金额，不代表完整批次。</span></div>
-      <div class="report-actions"><div class="action-hint"><strong>每日出库批次盈亏报告</strong><span>支持 4 类工作表，可按需勾选后导出</span></div><div class="action-buttons"><el-button v-if="canExportReports" :loading="chartLoading" icon="el-icon-picture-outline" @click="generateChart">生成二批商盈亏图</el-button><el-button v-if="canExportReports" type="primary" :loading="loading" icon="el-icon-download" @click="exportReport">导出每日出库批次盈亏报告</el-button></div></div>
+      <div class="report-actions"><div class="action-hint"><strong>每日出库批次盈亏报告</strong><span>支持 {{ availableSheetOptions.length }} 类工作表，可按需勾选后导出</span></div><div class="action-buttons"><el-button v-if="canExportReports" :loading="chartLoading" icon="el-icon-picture-outline" @click="generateChart">生成二批商盈亏图</el-button><el-button v-if="canExportReports" type="primary" :loading="loading" icon="el-icon-download" @click="exportReport">导出每日出库批次盈亏报告</el-button></div></div>
     </section>
     <el-alert v-if="isAuth('erp:data-scope:diao-readonly')" class="scope-notice" :closable="false" type="info" show-icon title="当前仅统计名称含精备或刁总冷库的货物，金额仅包含这些货物对应的分摊。"></el-alert>
     <section class="report-panel export-jobs">
@@ -43,10 +43,10 @@
     <el-dialog title="选择导出的Sheet" :visible.sync="sheetDialog" width="min(680px, 94vw)" :close-on-click-modal="false" custom-class="report-sheet-dialog">
       <p class="sheet-intro">勾选需要的工作表，将生成在同一个 Excel 文件中。</p>
       <el-checkbox-group v-model="selectedSheets" class="sheet-options">
-        <el-checkbox v-for="option in sheetOptions" :key="option.key" :label="option.key" border class="sheet-option"><strong>{{ option.name }}</strong><span class="sheet-description">{{ option.description }}</span></el-checkbox>
+        <el-checkbox v-for="option in availableSheetOptions" :key="option.key" :label="option.key" border class="sheet-option"><strong>{{ option.name }}</strong><span class="sheet-description">{{ option.description }}</span></el-checkbox>
       </el-checkbox-group>
       <p v-if="selectedSheets.indexOf('sales') !== -1" class="sheet-note">销售单明细包含全部销售单，不受出库日期及批次创建时间限制。</p>
-      <section v-if="selectedSheets.indexOf('pending') !== -1" class="pending-filters"><h4>未出库明细专用条件</h4><el-form label-position="top" class="pending-filter-grid"><el-form-item label="销售单号 / 合同号"><el-input v-model.trim="pendingFilters.keyword" placeholder="模糊查询，可不填" clearable></el-input></el-form-item><el-form-item label="销售单创建日期"><el-date-picker v-model="pendingFilters.created" type="daterange" value-format="yyyy-MM-dd" range-separator="至" start-placeholder="开始日期" end-placeholder="结束日期" clearable></el-date-picker></el-form-item></el-form><p>审批不限；整单未出清即纳入，部分出库的销售单仍保留已出库产品。上方二批商、产品及历史导入条件生效，不使用出库日期和批次创建时间。</p></section>
+      <section v-if="canExportPending && selectedSheets.indexOf('pending') !== -1" class="pending-filters"><h4>未出库明细专用条件</h4><el-form label-position="top" class="pending-filter-grid"><el-form-item label="销售单号 / 合同号"><el-input v-model.trim="pendingFilters.keyword" placeholder="模糊查询，可不填" clearable></el-input></el-form-item><el-form-item label="销售单创建日期"><el-date-picker v-model="pendingFilters.created" type="daterange" value-format="yyyy-MM-dd" range-separator="至" start-placeholder="开始日期" end-placeholder="结束日期" clearable></el-date-picker></el-form-item></el-form><p>审批不限；整单未出清即纳入，部分出库的销售单仍保留已出库产品。上方二批商、产品及历史导入条件生效，不使用出库日期和批次创建时间。</p></section>
       <span slot="footer" class="sheet-footer"><span>已选择 <strong>{{ selectedSheets.length }}</strong> 个工作表</span><div><el-button :disabled="loading" @click="sheetDialog = false">取消</el-button><el-button type="primary" :loading="loading" :disabled="!selectedSheets.length" @click="confirmExport">确认导出</el-button></div></span>
     </el-dialog>
     <section v-if="chartData" class="report-panel profit-chart">
@@ -97,6 +97,8 @@ export default {
   beforeDestroy () { if (this.exportPollTimer) clearTimeout(this.exportPollTimer) },
   computed: {
     canExportReports () { return this.isAuth('erp:reports:list') && this.isAuth('erp:reports:export') },
+    canExportPending () { return this.isAuth('erp:reports:pending-sales:export') },
+    availableSheetOptions () { return this.sheetOptions.filter(option => option.key !== 'pending' || this.canExportPending) },
     activeJobCount () { return this.exportJobs.filter(job => job.status === 'QUEUED' || job.status === 'RUNNING').length },
     chartPages () {
       const rows = this.chartData ? this.chartData.customers : []
@@ -216,13 +218,21 @@ export default {
     },
     async submitExportJob (savedParams) {
       if (this.loading || !this.canExportReports) return
-      const params = savedParams || Object.assign({}, this.buildParams(), { sheets: this.selectedSheets.slice() })
-      if (!savedParams && this.selectedSheets.indexOf('pending') !== -1) {
+      const params = Object.assign({}, savedParams || this.buildParams(), {
+        sheets: (savedParams ? (savedParams.sheets || ['detail', 'summary']) : this.selectedSheets)
+          .filter(key => key !== 'pending' || this.canExportPending)
+      })
+      if (!savedParams && params.sheets.includes('pending')) {
         Object.assign(params, {
           pendingKeyword: this.pendingFilters.keyword,
           pendingCreatedDateStart: (this.pendingFilters.created || [])[0] || '',
           pendingCreatedDateEnd: (this.pendingFilters.created || [])[1] || ''
         })
+      }
+      if (!params.sheets.includes('pending')) {
+        delete params.pendingKeyword
+        delete params.pendingCreatedDateStart
+        delete params.pendingCreatedDateEnd
       }
       if (params.sheets && !params.sheets.length) return this.$message.warning('请至少选择一个Sheet')
       this.loading = true
