@@ -17,7 +17,7 @@
         <el-table-column label="本次转换重量KG" width="165"><template slot-scope="scope"><el-input-number v-model="scope.row.transferWeightKg" :controls="false" :min="0" :max="Number(scope.row.availableWeightKg)" :precision="3" :step="0.001" size="mini" style="width:100%"></el-input-number></template></el-table-column>
         <el-table-column label="销售价（元/KG）" width="150"><template slot-scope="scope"><el-input-number v-model="scope.row.transferPriceKg" :controls="false" :min="0" :precision="2" size="mini" style="width:100%"></el-input-number></template></el-table-column>
         <el-table-column label="定量（KG/箱）" width="135" align="right"><template slot-scope="scope">{{ numberText(scope.row.packingUnitWeightKg, 2) }}</template></el-table-column>
-        <el-table-column label="是否扫码" width="140"><template slot-scope="scope"><el-select v-model="scope.row.includeCodeScanFee" clearable size="mini" placeholder="按现货规则"><el-option label="有" :value="1"></el-option><el-option label="无" :value="0"></el-option></el-select></template></el-table-column>
+        <el-table-column label="是否扫码" width="140"><template slot-scope="scope"><el-select v-model="scope.row.scanFeeChoice" clearable size="mini" placeholder="按本次箱数判断"><el-option label="有" :value="1"></el-option><el-option label="无" :value="0"></el-option></el-select></template></el-table-column>
         <el-table-column prop="confirmContractNo" label="确认函合同号" width="155" show-overflow-tooltip></el-table-column>
         <el-table-column prop="sourceContainerNo" label="柜号" width="130" show-overflow-tooltip></el-table-column>
         <el-table-column prop="warehouseName" label="仓库" min-width="150" show-overflow-tooltip></el-table-column>
@@ -66,7 +66,7 @@ export default {
           transferBoxes: Number(row.availableBoxes),
           transferWeightKg: Math.floor(Number(row.availableWeightKg) * 1000 + 0.0000001) / 1000,
           transferPriceKg: row.salePriceKg == null ? undefined : Number(row.salePriceKg),
-          includeCodeScanFee: null
+          scanFeeChoice: null
         }))
         this.$nextTick(() => { if (this.$refs.table) this.$refs.table.doLayout() })
       }).catch(error => {
@@ -87,7 +87,10 @@ export default {
       this.saving = true
       const id = this.saleOrderId
       const version = this.version
-      const items = this.selected.map(row => ({ rowKey: row.rowKey, boxes: row.transferBoxes, weightKg: row.transferWeightKg, salePriceKg: row.transferPriceKg, includeCodeScanFee: row.includeCodeScanFee === '' ? null : row.includeCodeScanFee }))
+      const items = this.selected.map(row => ({
+        rowKey: row.rowKey, boxes: row.transferBoxes, weightKg: row.transferWeightKg, salePriceKg: row.transferPriceKg,
+        includeCodeScanFee: row.scanFeeChoice === 0 || row.scanFeeChoice === 1 ? row.scanFeeChoice : null
+      }))
       try {
         await this.$confirm('确认将所选货物生成一张独立现货销售单？原期货单同步扣减货物，全部转完将立即删除原期货单及原附件、定金和付款资料。', '确认期转现', { type: 'warning', closeOnClickModal: false })
         if (!this.visible || id !== this.saleOrderId || version !== this.version) return

@@ -30,13 +30,13 @@ describe('futures to spot conversion', () => {
   })
   it('loads exact server rows and inherits prices with no deposit or voucher transfer fields', async () => {
     const page = vm()
-    page.$http.mockReturnValue(Promise.resolve({ data: { code: 0, context: { version: 'v1', orderNo: 'QH1', rows: [{ rowKey: 'ITEM:1', availableBoxes: 0, availableWeightKg: '6.060', salePriceKg: '20' }] } } }))
+    page.$http.mockReturnValue(Promise.resolve({ data: { code: 0, context: { version: 'v1', orderNo: 'QH1', rows: [{ rowKey: 'ITEM:1', availableBoxes: 0, availableWeightKg: '6.060', salePriceKg: '20', includeCodeScanFee: 1, scanFeeManual: 1 }] } } }))
     page.init(1)
     await tick()
     expect(page.rows[0].transferBoxes).toBe(0)
     expect(page.rows[0].transferWeightKg).toBe(6.06)
     expect(page.rows[0].transferPriceKg).toBe(20)
-    expect(page.rows[0].includeCodeScanFee).toBe(null)
+    expect(page.rows[0].scanFeeChoice).toBe(null)
     expect(page.version).toBe('v1')
     page.$destroy()
   })
@@ -60,7 +60,7 @@ describe('futures to spot conversion', () => {
     page.visible = true
     page.version = 'v1'
     page.saleOrderId = 10
-    page.selected = [{ rowKey: 'ITEM:1', availableBoxes: 2, availableWeightKg: 20, transferBoxes: 1, transferWeightKg: 10, transferPriceKg: 20, includeCodeScanFee: 0 }]
+    page.selected = [{ rowKey: 'ITEM:1', availableBoxes: 2, availableWeightKg: 20, transferBoxes: 1, transferWeightKg: 10, transferPriceKg: 20, includeCodeScanFee: 1, scanFeeChoice: 0 }]
     page.$http.mockReturnValue(Promise.resolve({ data: { code: 0, result: { saleOrderId: 20, orderNo: 'XH20', sourceDeleted: false } } }))
     const emit = jest.spyOn(page, '$emit')
     const first = page.submit()
@@ -82,6 +82,17 @@ describe('futures to spot conversion', () => {
     expect(page.visible).toBe(true)
     expect(page.$message.error).toHaveBeenCalledWith('库存已变化')
     expect(page.saving).toBe(false)
+    page.$destroy()
+  })
+  it('sends automatic detection when the new choice is cleared, ignoring the inherited value', async () => {
+    const page = vm()
+    page.visible = true
+    page.saleOrderId = 10
+    page.version = 'v1'
+    page.selected = [{ rowKey: 'ITEM:1', availableBoxes: 22, availableWeightKg: 220, transferBoxes: 22, transferWeightKg: 220, transferPriceKg: 20, includeCodeScanFee: 0, scanFeeChoice: '' }]
+    page.$http.mockReturnValue(Promise.resolve({ data: { code: 0, result: {} } }))
+    await page.submit()
+    expect(page.$http.mock.calls[0][0].data.items[0].includeCodeScanFee).toBe(null)
     page.$destroy()
   })
   it('refreshes the list and opens the resulting spot order for manual attachment and deposit maintenance', () => {
