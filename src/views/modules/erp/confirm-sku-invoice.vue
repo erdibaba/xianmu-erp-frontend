@@ -21,7 +21,7 @@
     </el-form>
     <p class="invoice-note">只显示首融货物已全部确认赎回或直接完成出库的 SKU。箱数、重量和采购金额按原采购口径展示。</p>
     <div v-if="canRegister" class="invoice-selection">
-      <el-button type="primary" size="small" :disabled="!chosen.length" @click="openEditor">登记发票（{{ chosen.length }}）</el-button>
+      <el-button type="primary" size="small" :disabled="!chosen.length" @click="openEditor()">登记发票（{{ chosen.length }}）</el-button>
       <span v-if="chosen.length">{{ chosen[0].funderName }} · 仅能合开同一首次资方的 SKU</span>
       <el-button v-if="chosen.length" type="text" @click="selected = {}">清空选择</el-button>
     </div>
@@ -45,6 +45,11 @@
         <template slot-scope="s">
           <el-button v-if="s.row.invoiceId" size="small" type="text" @click="$refs.invoice.open(s.row.invoiceId)">已开票</el-button>
           <span v-else>未开票</span>
+        </template>
+      </el-table-column>
+      <el-table-column v-if="canRegister" label="操作" width="100" fixed="right">
+        <template slot-scope="s">
+          <el-button v-if="!s.row.invoiceId" size="small" type="text" @click="openEditor(s.row)">登记发票</el-button>
         </template>
       </el-table-column>
     </el-table>
@@ -170,14 +175,16 @@ export default {
       const funder = (this.chosen[0] || this.selectable[0] || {}).funderId
       this.selectable.filter(r => r.funderId === funder).forEach(r => this.toggle(r, checked))
     },
-    openEditor () {
-      this.editor = { funderName: this.chosen[0].funderName,
+    openEditor (row) {
+      const rows = row ? [row] : this.chosen
+      if (!this.canRegister || this.busy || !rows.length || rows.some(item => item.invoiceId)) return
+      this.editor = { funderName: rows[0].funderName,
         invoiceNo: '',
         grossAmount: '',
         files: [],
         conflictingFiles: '',
         recognized: [],
-        allocations: this.chosen.map(r => ({ ...r, grossAmount: '' })) }
+        allocations: rows.map(r => ({ ...r, grossAmount: '' })) }
       this.editorVisible = true
     },
     syncSingle () {
@@ -238,7 +245,7 @@ export default {
           grossAmount: this.editor.grossAmount,
           allocations: this.editor.allocations.map(({ confirmId, productCode, grossAmount }) => ({ confirmId, productCode, grossAmount })) }))
         await this.request('/save', {}, body)
-        this.selected = {}
+        this.editor.allocations.forEach(row => this.$delete(this.selected, this.rowKey(row)))
         this.editorVisible = false
         this.$message.success('发票已登记')
         this.load()
