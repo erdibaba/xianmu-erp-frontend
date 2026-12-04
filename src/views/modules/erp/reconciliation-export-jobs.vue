@@ -157,7 +157,7 @@ export default {
       try {
         const { data } = await this.$http({ url: this.$http.adornUrl(jobsPath), method: 'get', params: this.$http.adornParams() })
         if (!data || data.code !== 0) throw new Error((data && data.msg) || '查询导出任务失败')
-        this.jobs = data.jobs || []
+        this.jobs = (data.jobs || []).filter(job => job.type !== pending || this.pendingAllowed)
         this.jobsError = ''
       } catch (error) {
         this.jobsError = error.message || '查询导出任务失败'
@@ -188,7 +188,7 @@ export default {
       }
     },
     async download (job) {
-      if (this.downloading) return
+      if (this.downloading || (job.type === pending && !this.pendingAllowed)) return
       this.downloading = job.id
       try {
         const result = await this.$http({ url: this.$http.adornUrl(`${jobsPath}/${job.id}/download`), method: 'get', responseType: 'blob' })

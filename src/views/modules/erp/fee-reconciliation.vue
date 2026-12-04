@@ -336,6 +336,7 @@ import { scanFeeText, scanFeeSummary, scanFeeRowsError, setScanFeeGroup, itemHas
 import { ruihexiangBasis, ruihexiangPrincipalFormula, ruihexiangExpectedFormula } from '@/utils/ruihexiang-billing'
 import { chaoyueBasis, chaoyueRules, chaoyueSummary, chaoyueRows, chaoyueExpectedFormula, chaoyuePrincipalNotice, contractPrincipalTotal, contractPrincipalError, contractPrincipalSignature } from '@/utils/chaoyue-billing'
 import { statementFiles as readStatementFiles, setStatementFiles, appendStatementFile, statementFileLimit } from '@/utils/funder-statement-files'
+const showPendingTrialExport = false
 const settlementDay = value => value ? String(value).slice(0, 10) : ''
 const calculationSignature = value => JSON.stringify([value.outboundBatchId, settlementDay(value.settlementDate), value.confirmedPrincipalAmount, contractPrincipalSignature(value)])
 const emptyForm = () => ({
@@ -474,7 +475,7 @@ export default {
   },
   computed: {
     canProfitExport () { return this.isAuth('erp:fee-reconciliation:profit-export') },
-    canPendingExport () { return this.isAuth('erp:fee-reconciliation:pending-export') },
+    canPendingExport () { return showPendingTrialExport && this.isAuth('erp:fee-reconciliation:pending-export') },
     statementFiles () { return readStatementFiles(this.form) },
     chaoyuePrincipalMessage () { return this.chaoyueReconciliation ? chaoyuePrincipalNotice(this.form, this.amount) : '' },
     secondaryReconciliation () { return secondaryRule(this.form.ruleType) || (this.form.itemList || []).some(row => secondarySnapshot(row)) },
