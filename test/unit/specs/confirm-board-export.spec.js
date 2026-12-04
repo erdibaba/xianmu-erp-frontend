@@ -12,7 +12,7 @@ describe('confirmation board export', () => {
   beforeEach(() => { saveOutboundBill.mockClear() })
   it('sends all current filters without the displayed card limit or collapsed state', async () => {
     const page = fixture()
-    page.queryForm = { keyword: 'B231162', productCode: '27901', createdDateRange: ['2026-11-01', '2026-11-16'] }
+    page.queryForm = { keyword: 'B231162', productCode: '27901', createdDateRange: ['2026-11-01', '2026-11-16'], nearExpiryDays: 30 }
     page.sections[0].collapsed = true
     page.$http.mockReturnValue(Promise.resolve({ data: new Blob(['PKdata']) }))
     await page.exportBoard()

@@ -27,15 +27,43 @@ describe('confirmation shipment board', () => {
     expect(Board.methods.weight(null)).toBe('待核对')
     expect(Board.methods.money(0)).toBe('0.00')
   })
-  it('keeps four vertically ordered phases and progressively shows cards', () => {
+  it('places near-expiry before completed and progressively shows cards', () => {
     const page = vm()
-    expect(page.sections.map(s => s.title)).toEqual(['期货-未入库', '已入库-未开始出货', '已入库-部分出货', '全部出完'])
+    expect(page.sections.map(s => s.title)).toEqual(['期货-未入库', '已入库-未开始出货', '已入库-部分出货', '临期货品', '全部出完'])
     expect(page.sections.every(s => s.collapsed === false)).toBe(true)
     const s = page.sections[0]
     s.cards = Array.from({ length: 80 }, (_, id) => ({ id }))
     expect(page.visibleCards(s)).toHaveLength(40)
     page.showMore(s.key)
     expect(page.visibleCards(s)).toHaveLength(80)
+  })
+  it('includes expired and exactly 55-day stock, sorts by signed days, and leaves other sections alone', () => {
+    const page = vm()
+    page.expiryToday = '2026-12-04'
+    const card = (confirmId, expiryDate, extra = {}) => Object.assign({ confirmId, expiryDate }, extra)
+    page.sections[0].cards = [card(1, '2026-12-05')]
+    page.sections[1].cards = [card(2, '2027-01-28'), card(3, '2026-11-30'), card(4, '2027-01-29'), card(5, '2026-11-31')]
+    page.sections[2].cards = [card(6, '2026-12-04'), card(7, '2026-11-25'), card(8, '2026-12-05', { targetDone: true }), card(9, '2026-12-06', { waitingWithoutStock: true })]
+    page.sections[4].cards = [card(10, '2026-11-25')]
+    page.totals.confirmCount = 10
+    const sections = () => Board.computed.displaySections.call(page)
+    const near = () => sections()[3].cards.map(c => c.confirmId)
+    expect(page.queryForm.nearExpiryDays).toBe(55)
+    expect(near()).toEqual([7, 3, 6, 2])
+    expect(sections()[1].cards.map(c => c.confirmId)).toEqual([2, 3, 4, 5])
+    expect(page.totals.confirmCount).toBe(10)
+    page.queryForm.nearExpiryDays = 0
+    expect(near()).toEqual([7, 3, 6])
+    page.queryForm.nearExpiryDays = undefined
+    expect(near()).toEqual([7, 3, 6, 2])
+    page.queryForm.nearExpiryDays = 56
+    expect(near()).toEqual([7, 3, 6, 2, 4])
+    page.loadSummary = jest.fn()
+    page.resetQuery()
+    expect(page.queryForm.nearExpiryDays).toBe(55)
+    expect(page.expiryText(card(11, '2026-12-04'))).toBe('到期日 2026-12-04 · 0天')
+    expect(page.expiryText(card(12, '2026-11-30'))).toBe('已过期 2026-11-30 · -4天')
+    expect(page.expiryText(card(13, '2026-11-31'))).toBe('剩余效期待核对')
   })
   it('toggles every phase independently without changing its cards', () => {
     const page = vm()

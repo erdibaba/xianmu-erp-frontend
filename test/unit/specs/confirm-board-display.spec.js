@@ -17,9 +17,11 @@ const render = (cards, products = []) => {
     activated: [],
     directives: { loading () {} },
     components: {
+      ConfirmSkuInvoiceDetail: passthrough,
       ElForm: passthrough,
       ElFormItem: passthrough,
       ElInput: passthrough,
+      ElInputNumber: passthrough,
       ElButton: passthrough,
       ElTag: passthrough,
       ElDialog: passthrough,
@@ -31,7 +33,9 @@ const render = (cards, products = []) => {
     },
     data () {
       const state = Board.data()
-      state.sections[0].cards = cards
+      state.summaryState = 'complete'
+      state.expiryToday = '2026-12-04'
+      state.sections.forEach(section => { section.cards = cards.filter(card => card.status === section.key) })
       if (products.length) state.detail = { confirm: { confirmId: 1 }, products, lots: [], batches: [] }
       return state
     }
@@ -40,6 +44,19 @@ const render = (cards, products = []) => {
 }
 
 describe('confirmation board company labels and original purchase prices', () => {
+  it('does not replace expiry or shipment status on inbound records', () => {
+    const page = render([{
+      confirmId: 1, confirmContractNo: 'C1', status: 'INBOUND_NOT_STARTED',
+      expectedArrivalDate: '2026-12-03', expiryDate: '2027-02-01'
+    }, {
+      confirmId: 2, confirmContractNo: 'C2', status: 'COMPLETED', expectedArrivalDate: '2026-12-03'
+    }])
+    expect(page.$el.querySelector('.card-arrival')).toBeNull()
+    const footers = Array.from(page.$el.querySelectorAll('.card-expiry'))
+    expect(footers.map(footer => footer.textContent)).toEqual(['到期日 2027-02-01 · 59天', '无剩余库存'])
+    page.$destroy()
+  })
+
   it('shows the selected abbreviation beside the container even when unpaid', () => {
     const page = render([{ confirmId: 1,
       confirmContractNo: 'B233085/15',

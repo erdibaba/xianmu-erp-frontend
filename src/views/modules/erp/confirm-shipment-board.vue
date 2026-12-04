@@ -8,6 +8,9 @@
       <el-form-item><el-input v-model="queryForm.keyword" placeholder="确认函合同号 / 柜号" clearable @keyup.enter.native="loadSummary"></el-input></el-form-item>
       <el-form-item><el-input v-model="queryForm.productCode" placeholder="SKU / 市场流通名称" clearable @keyup.enter.native="loadSummary"></el-input></el-form-item>
       <el-form-item label="确认函创建时间"><el-date-picker v-model="queryForm.createdDateRange" type="daterange" value-format="yyyy-MM-dd" range-separator="至" start-placeholder="开始日期" end-placeholder="结束日期" clearable></el-date-picker></el-form-item>
+      <el-form-item label="临期天数">
+        <el-input-number v-model="queryForm.nearExpiryDays" :min="0" :precision="0" size="small" controls-position="right" label="临期天数" class="near-expiry-input"></el-input-number>
+      </el-form-item>
       <el-form-item><el-button type="primary" :loading="loading" @click="loadSummary">查询</el-button><el-button @click="resetQuery">重置</el-button></el-form-item>
     </el-form>
     <div class="board-totals">
@@ -18,7 +21,7 @@
     </div>
     <p class="board-hint">只按实际出库区分出货状态；剩余库存包括可售、占用未出库和退货回库。SKU只筛选和排序，不改变整张确认函的出货状态。</p>
     <div v-loading="loading" class="board-content">
-      <section v-for="section in sections" :key="section.key" class="board-section">
+      <section v-for="section in displaySections" :key="section.key" class="board-section">
         <div class="section-title">
           <button type="button" class="section-toggle" :aria-expanded="String(!section.collapsed)" :aria-controls="'confirm-board-section-' + section.key" @click="toggleSection(section.key)">
             <i :class="section.collapsed ? 'el-icon-arrow-right' : 'el-icon-arrow-down'"></i>
@@ -138,10 +141,21 @@
 import { saveOutboundBill as saveWorkbook } from '@/utils/outbound-bill-download'
 import ConfirmSkuInvoiceDetail from './confirm-sku-invoice-detail'
 
+const nearExpiryKey = 'NEAR_EXPIRY'
+const defaultNearExpiryDays = 55
+const millisPerDay = 24 * 60 * 60 * 1000
+const beijingToday = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Shanghai' })
+const calendarDay = date => {
+  if (typeof date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(date) || date.startsWith('0000-')) return null
+  const time = Date.parse(date + 'T00:00:00Z')
+  return Number.isFinite(time) && new Date(time).toISOString().slice(0, 10) === date ? time / millisPerDay : null
+}
+const blankQuery = () => ({ keyword: '', productCode: '', createdDateRange: [], nearExpiryDays: defaultNearExpiryDays })
 const phases = [
   { key: 'FUTURES_NOT_INBOUND', title: '期货-未入库', note: '付款状态按本确认函已确认打款判断' },
   { key: 'INBOUND_NOT_STARTED', title: '已入库-未开始出货', note: '部分入库另行标识' },
   { key: 'INBOUND_PARTIAL', title: '已入库-部分出货', note: '仍有剩余库存、退货回库或待入库货物' },
+  { key: nearExpiryKey, title: '临期货品' },
   { key: 'COMPLETED', title: '全部出完', note: '实物已出清，不参与临期排序' }
 ]
 const blankDetail = () => ({ confirm: null, products: [], lots: [], batches: [] })
@@ -157,7 +171,8 @@ export default {
       summaryRequest: 0,
       detailRequest: 0,
       batchRequest: 0,
-      queryForm: { keyword: '', productCode: '', createdDateRange: [] },
+      queryForm: blankQuery(),
+      expiryToday: beijingToday(),
       totals: {},
       sections: phases.map(p => Object.assign({}, p, { cards: [], shown: 40, collapsed: false })),
       detailVisible: false,
@@ -170,6 +185,24 @@ export default {
     }
   },
   computed: {
+    displaySections () {
+      const value = this.queryForm.nearExpiryDays
+      const limit = Number.isInteger(value) && value >= 0 ? value : defaultNearExpiryDays
+      const candidates = []
+      this.sections.forEach(section => {
+        if (section.key !== 'INBOUND_NOT_STARTED' && section.key !== 'INBOUND_PARTIAL') return
+        section.cards.forEach(card => {
+          if (card.targetDone || card.waitingWithoutStock) return
+          const days = this.expiryDays(card.expiryDate)
+          if (days !== null && days <= limit) candidates.push({ card, days })
+        })
+      })
+      const cards = candidates.sort((a, b) => a.days - b.days).map(entry => entry.card)
+      return this.sections.map(section => section.key !== nearExpiryKey ? section : Object.assign({}, section, {
+        cards,
+        note: `剩余效期 ≤ ${limit} 天（含已过期），按天数从少到多`
+      }))
+    },
     ownerGroups () {
       const map = {}
       ;(this.detail.batches || []).forEach(row => {
@@ -201,6 +234,7 @@ export default {
       } catch (error) { this.$message.error(error.message || '导出确认函看板失败，请稍后重试') } finally { this.exportLoading = false }
     },
     async loadSummary () {
+      this.expiryToday = beijingToday()
       const request = ++this.summaryRequest
       this.loading = true
       try {
@@ -223,7 +257,7 @@ export default {
         this.$message.error(error.message || '加载看板失败')
       } finally { if (request === this.summaryRequest) this.loading = false }
     },
-    resetQuery () { this.queryForm = { keyword: '', productCode: '', createdDateRange: [] }; this.loadSummary() },
+    resetQuery () { this.queryForm = blankQuery(); this.loadSummary() },
     visibleCards (section) { return section.cards.slice(0, section.shown) },
     showMore (key) { this.sections.find(s => s.key === key).shown += 40 },
     toggleSection (key) {
@@ -273,13 +307,19 @@ export default {
       const value = Number(card.status === 'FUTURES_NOT_INBOUND' ? Number(card.funderPaidAmount || 0) + Number(card.companyPaidAmount || 0) : card.outboundWeight)
       return total > 0 ? Math.min(100, Math.max(0, value / total * 100)) : 0
     },
-    isExpired (date) { return !!date && date < new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Shanghai' }) },
+    expiryDays (date) {
+      const expiry = calendarDay(date)
+      const today = calendarDay(this.expiryToday)
+      return expiry === null || today === null ? null : expiry - today
+    },
+    isExpired (date) { return this.expiryDays(date) < 0 },
     expiryText (card) {
       if (card.targetDone) return '查询SKU已出完，不参与临期排序'
       if (card.status === 'COMPLETED') return '无剩余库存'
       if (card.status === 'FUTURES_NOT_INBOUND') return '待入库 · 效期暂未知'
-      if (!card.expiryDate) return '剩余效期待核对'
-      return (this.isExpired(card.expiryDate) ? '已过期 ' : '到期日 ') + card.expiryDate
+      const days = this.expiryDays(card.expiryDate)
+      if (days === null) return '剩余效期待核对'
+      return `${days < 0 ? '已过期' : '到期日'} ${card.expiryDate} · ${days}天`
     },
     weight (value) { return value == null ? '待核对' : Number(value).toLocaleString('zh-CN', { maximumFractionDigits: 3 }) },
     money (value) { return value == null ? '待核算' : Number(value).toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) }
@@ -298,6 +338,8 @@ export default {
   .board-title p, .board-hint { margin: 7px 0 14px; color: #62778a; font-size: 13px; line-height: 1.7; }
   .board-query { padding: 15px 16px 0; border: 1px solid #dce7ed; border-radius: 7px; background: #f8fbfc; }
   .board-query .el-input { width: 205px; }
+  .board-query .near-expiry-input { width: 104px; }
+  .board-query .near-expiry-input .el-input { width: 100%; }
   .board-totals { display: flex; flex-wrap: wrap; gap: 12px 30px; padding: 18px 0 10px; }
   .board-totals b { font-size: 19px; color: #138b84; }
   .board-content { min-height: 240px; }
