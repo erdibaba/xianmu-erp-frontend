@@ -131,6 +131,9 @@
       <el-table-column label="创建时间" width="160" align="center" show-overflow-tooltip>
         <template slot-scope="scope">{{ formatDateTime(scope.row.createTime) || '-' }}</template>
       </el-table-column>
+      <el-table-column prop="createUserName" label="创建人" width="108" show-overflow-tooltip>
+        <template slot-scope="scope">{{ scope.row.createUserName || '-' }}</template>
+      </el-table-column>
       <el-table-column v-if="false" prop="salespersonName" label="销售" min-width="130" show-overflow-tooltip>
         <template slot-scope="scope">{{ scope.row.salespersonName || '-' }}</template>
       </el-table-column>
