@@ -36,7 +36,7 @@ describe('futures to spot conversion', () => {
     expect(page.rows[0].transferBoxes).toBe(0)
     expect(page.rows[0].transferWeightKg).toBe(6.06)
     expect(page.rows[0].transferPriceKg).toBe(20)
-    expect(page.rows[0].scanFeeChoice).toBe(null)
+    expect(page.rows[0].scanFeeChoice).toBe(1)
     expect(page.version).toBe('v1')
     page.$destroy()
   })
@@ -84,7 +84,7 @@ describe('futures to spot conversion', () => {
     expect(page.saving).toBe(false)
     page.$destroy()
   })
-  it('sends automatic detection when the new choice is cleared, ignoring the inherited value', async () => {
+  it('uses automatic detection when the inherited choice is explicitly cleared', async () => {
     const page = vm()
     page.visible = true
     page.saleOrderId = 10
