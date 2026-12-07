@@ -94,11 +94,14 @@
       <div class="section-title">
         <strong>本批次计划货物</strong>
         <span>只能选择当前货权下的销售单货物；计划箱数不能超过剩余可出箱数，0箱正重量明细按剩余重量控制。</span>
+        <el-button size="mini" :disabled="!selectableCandidates.length || submitLoading" @click="toggleAllCandidates">
+          {{ allCandidatesSelected ? '取消全选' : '全选' }}
+        </el-button>
       </div>
       <el-table :data="filteredCandidates" border stripe height="390">
         <el-table-column label="选择" width="65" align="center">
           <template slot-scope="scope">
-            <el-checkbox v-model="scope.row._selected" :disabled="scope.row.remainingBoxes <= 0 && scope.row.remainingWeight <= 0"></el-checkbox>
+            <el-checkbox v-model="scope.row._selected" :disabled="!canSelectCandidate(scope.row)"></el-checkbox>
           </template>
         </el-table-column>
         <el-table-column label="计划箱数" width="125">
@@ -227,6 +230,12 @@ export default {
       if (!this.form.ownershipName) return []
       return this.candidates.filter(item => item.ownershipName === this.form.ownershipName)
     },
+    selectableCandidates () {
+      return this.filteredCandidates.filter(this.canSelectCandidate)
+    },
+    allCandidatesSelected () {
+      return this.selectableCandidates.length > 0 && this.selectableCandidates.every(row => row._selected)
+    },
     isFullPaymentMode () {
       return Number(this.saleOrder.paymentMode || 1) === 2
     },
@@ -254,6 +263,15 @@ export default {
     }
   },
   methods: {
+    canSelectCandidate (row) {
+      return row.remainingBoxes > 0 || row.remainingWeight > 0
+    },
+    toggleAllCandidates () {
+      const selected = !this.allCandidatesSelected
+      this.selectableCandidates.forEach(row => {
+        row._selected = selected
+      })
+    },
     pad2 (value) {
       return value < 10 ? '0' + value : '' + value
     },
@@ -450,12 +468,13 @@ export default {
 
 .section-title {
   display: flex;
-  align-items: baseline;
+  align-items: center;
+  flex-wrap: wrap;
   gap: 12px;
   margin: 4px 0 10px;
 }
 
-.section-title span {
+.section-title > span {
   color: #909399;
   font-size: 12px;
 }

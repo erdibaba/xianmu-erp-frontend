@@ -1778,19 +1778,20 @@
     <el-dialog
       title="By产品销售汇总"
       :visible.sync="spotSummaryDialogVisible"
-      width="880px"
+      width="min(1120px, 96vw)"
+      @opened="$refs.spotSalesSummary.doLayout()"
       append-to-body>
-      <el-table :data="dataForm.itemList || []" border size="mini" max-height="440">
-        <el-table-column type="index" label="序号" width="60" align="center"></el-table-column>
-        <el-table-column prop="productCode" label="产品编码" width="120"></el-table-column>
-        <el-table-column label="市场流通名称" min-width="190" show-overflow-tooltip>
+      <el-table ref="spotSalesSummary" class="spot-sales-summary" :data="dataForm.itemList || []" border size="mini" max-height="440">
+        <el-table-column type="index" label="序号" width="50" align="center"></el-table-column>
+        <el-table-column prop="productCode" label="产品编码" min-width="79"></el-table-column>
+        <el-table-column label="市场流通名称" min-width="125">
           <template slot-scope="scope">{{ scope.row.marketCirculationName || scope.row.productName || '-' }}</template>
         </el-table-column>
-        <el-table-column prop="boxes" label="总箱数" width="100" align="right"></el-table-column>
-        <el-table-column label="总重量KG" width="130" align="right">
+        <el-table-column prop="boxes" label="总箱数" min-width="66" align="right"></el-table-column>
+        <el-table-column label="总重量KG" min-width="82" align="right">
           <template slot-scope="scope">{{ formatNumber(scope.row.contractQuantityKg, 2) }}</template>
         </el-table-column>
-        <el-table-column label="销售价（元/千克）" width="155" align="right">
+        <el-table-column label="销售价（元/千克）" min-width="112" align="right">
           <template slot-scope="scope">{{ formatNumber(scope.row.salePriceKg, 2) }}</template>
         </el-table-column>
       </el-table>
@@ -5308,6 +5309,11 @@ export default {
 </script>
 
 <style scoped>
+.spot-sales-summary /deep/ .cell {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
 .sale-order-dialog {
   box-sizing: border-box;
   height: calc(97vh - 135px);
