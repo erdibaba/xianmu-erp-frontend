@@ -31,6 +31,9 @@
         <reconciliation-export-jobs :filters="buildQueryParams()" :profit-allowed="canProfitExport"
           :pending-allowed="canPendingExport"></reconciliation-export-jobs>
       </el-form-item>
+      <el-form-item>
+        <el-button @click="openPaymentEstimateDate">试算日期 {{ paymentEstimateDate || paymentEstimateResolvedDate || '今天' }}</el-button>
+      </el-form-item>
     </el-form>
 
     <outbound-sale-amount-note :rows="dataList"></outbound-sale-amount-note>
@@ -47,8 +50,24 @@
       <el-table-column label="核算日期" width="115" align="center">
         <template slot-scope="scope">{{ dateOnly(scope.row.settlementDate) }}</template>
       </el-table-column>
-      <el-table-column label="系统预计应付" width="135" align="right">
-        <template slot-scope="scope">{{ amount(scope.row.expectedPaymentAmount) }}</template>
+      <el-table-column label="系统预计应付" width="155" align="right">
+        <template slot-scope="scope">
+          <span v-if="scope.row.settlementId">{{ amount(scope.row.expectedPaymentAmount) }}</span>
+          <el-tooltip v-else-if="paymentEstimates[scope.row.outboundBatchId]"
+            :content="paymentEstimateHint(scope.row.outboundBatchId)" placement="top">
+            <span v-if="paymentEstimates[scope.row.outboundBatchId].amount != null">
+              {{ amount(paymentEstimates[scope.row.outboundBatchId].amount) }} <small class="payment-estimate-label">试算</small>
+            </span>
+            <span v-else class="payment-estimate-label">{{ paymentEstimates[scope.row.outboundBatchId].failed ? '试算失败' : '待核算' }}</span>
+          </el-tooltip>
+          <span v-else class="payment-estimate-label">试算中</span>
+          <el-button v-if="scope.row.settlementId ? scope.row.expectedPaymentAmount != null
+            : paymentEstimates[scope.row.outboundBatchId] && paymentEstimates[scope.row.outboundBatchId].amount != null"
+            type="text" size="mini" class="expected-payment-button" title="查看预计应付费用明细" aria-label="查看预计应付费用明细"
+            @click.stop="$refs.expectedPaymentBreakdown.open(scope.row, paymentEstimates[scope.row.outboundBatchId])">
+            <i class="el-icon-warning-outline" aria-hidden="true"></i>
+          </el-button>
+        </template>
       </el-table-column>
       <el-table-column label="资方核算金额" width="135" align="right">
         <template slot-scope="scope">{{ amount(scope.row.statementAmount) }}</template>
@@ -79,6 +98,16 @@
       layout="total, sizes, prev, pager, next, jumper"
       @size-change="sizeChangeHandle" @current-change="currentChangeHandle">
     </el-pagination>
+    <el-dialog title="预计应付试算日期" :visible.sync="paymentEstimateDateVisible" width="400px" append-to-body
+      :close-on-click-modal="false">
+      <el-date-picker v-model="paymentEstimateDateDraft" type="date" value-format="yyyy-MM-dd"
+        placeholder="默认按北京时间今天" :editable="false" style="width:100%"></el-date-picker>
+      <span slot="footer">
+        <el-button @click="paymentEstimateDateVisible = false">取消</el-button>
+        <el-button type="primary" @click="applyPaymentEstimateDate">应用</el-button>
+      </span>
+    </el-dialog>
+    <expected-payment-breakdown ref="expectedPaymentBreakdown"></expected-payment-breakdown>
     <outbound-vouchers-dialog ref="outboundVouchers" scope="funder"></outbound-vouchers-dialog>
 
     <el-dialog :key="dialogInstanceKey" title="按出库批次费用对账" :visible.sync="dialogVisible" width="1280px" top="2vh" custom-class="batch-settlement-dialog" :close-on-click-modal="false" @close="closeStatementUploads">
@@ -319,6 +348,7 @@
 </template>
 
 <script>
+import ExpectedPaymentBreakdown from './expected-payment-breakdown.vue'
 import FeeReconciliationBulk from './fee-reconciliation-bulk'
 import { averageBilling, prepareSettlementBoxes, settlementBoxesError, zeroBoxPayment } from '@/utils/settlement-boxes'
 import VoucherBankSelect from '@/components/voucher-bank-select'
@@ -431,6 +461,7 @@ const emptyPaymentVoucherForm = () => ({
 
 export default {
   components: {
+    ExpectedPaymentBreakdown,
     FeeReconciliationBulk,
     VoucherBankSelect,
     BillingLineSelect,
@@ -448,6 +479,13 @@ export default {
       queryForm: { keyword: '', workflowStatus: '', outboundDateRange: [], ownershipName: '' },
       dataList: [],
       dataListLoading: false,
+      listRequestSequence: 0,
+      paymentEstimates: {},
+      paymentEstimateSequence: 0,
+      paymentEstimateDate: '',
+      paymentEstimateResolvedDate: '',
+      paymentEstimateDateDraft: '',
+      paymentEstimateDateVisible: false,
       pageIndex: 1,
       pageSize: 20,
       totalCount: 0,
@@ -745,7 +783,57 @@ export default {
         outboundDateEnd: range[1] || ''
       }
     },
+    openPaymentEstimateDate () {
+      this.paymentEstimateDateDraft = this.paymentEstimateDate
+      this.paymentEstimateDateVisible = true
+    },
+    applyPaymentEstimateDate () {
+      this.paymentEstimateDate = this.paymentEstimateDateDraft || ''
+      this.paymentEstimateResolvedDate = ''
+      this.paymentEstimateDateVisible = false
+      if (!this.dataListLoading) this.loadPaymentEstimates()
+    },
+    paymentEstimateHint (id) {
+      const estimate = this.paymentEstimates[id]
+      return estimate.reason || ('试算日期 ' + estimate.date)
+    },
+    async loadPaymentEstimates () {
+      const sequence = ++this.paymentEstimateSequence
+      this.paymentEstimates = {}
+      const ids = this.dataList.filter(row => !row.settlementId && row.outboundBatchId)
+        .map(row => String(row.outboundBatchId))
+      let date = this.paymentEstimateDate
+      const chunkSize = 20
+      for (let offset = 0; offset < ids.length; offset += chunkSize) {
+        if (sequence !== this.paymentEstimateSequence) return
+        const chunk = ids.slice(offset, offset + chunkSize)
+        try {
+          const { data } = await this.$http({
+            url: this.$http.adornUrl('/erp/funder-finance/fee-reconciliation/list-estimates'),
+            method: 'get',
+            params: this.$http.adornParams({ batchIds: chunk.join(','), previewDate: date || undefined })
+          })
+          if (sequence !== this.paymentEstimateSequence) return
+          if (!data || data.code !== 0 || !data.preview) {
+            throw new Error((data && data.msg) || '试算失败，请重试')
+          }
+          date = data.preview.date
+          this.paymentEstimateResolvedDate = date
+          const estimates = data.preview.estimates || {}
+          chunk.forEach(id => {
+            const estimate = estimates[id] || { reason: '批次状态已变化，请刷新列表' }
+            this.$set(this.paymentEstimates, id, Object.assign({ date }, estimate))
+          })
+        } catch (error) {
+          if (sequence !== this.paymentEstimateSequence) return
+          const reason = error.message || '试算失败，请重试'
+          chunk.forEach(id => this.$set(this.paymentEstimates, id, { failed: true, reason }))
+        }
+      }
+    },
     getDataList () {
+      const sequence = ++this.listRequestSequence
+      this.paymentEstimateSequence++
       this.dataListLoading = true
       this.$http({
         url: this.$http.adornUrl('/erp/funder-finance/fee-reconciliation/list'),
@@ -756,14 +844,19 @@ export default {
           includeSaleAmount: true
         }))
       }).then(({ data }) => {
+        if (sequence !== this.listRequestSequence) return
         if (data && data.code === 0) {
           this.dataList = (data.page && data.page.list) || []
           this.totalCount = (data.page && data.page.totalCount) || 0
         } else {
           this.$message.error((data && data.msg) || '获取费用对账列表失败')
         }
-      }).catch(() => this.$message.error('获取费用对账列表失败，请检查后端服务')).finally(() => {
+      }).catch(() => {
+        if (sequence === this.listRequestSequence) this.$message.error('获取费用对账列表失败，请检查后端服务')
+      }).finally(() => {
+        if (sequence !== this.listRequestSequence) return
         this.dataListLoading = false
+        this.loadPaymentEstimates()
       })
     },
     resetQuery () {
@@ -1351,6 +1444,8 @@ export default {
 </script>
 
 <style scoped>
+.payment-estimate-label { color: #606266; font-size: 12px; }
+.expected-payment-button { margin-left: 3px; padding: 0; font-size: 15px; vertical-align: middle; }
 .query-form { margin-bottom: 4px; }
 .section-title { margin: 16px 0 10px; padding-left: 9px; border-left: 3px solid #168b80; font-weight: 700; }
 .formula-alert { margin-bottom: 10px; }
