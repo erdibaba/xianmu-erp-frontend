@@ -1,5 +1,6 @@
 import Vue from 'vue'
 import Detail from '@/views/modules/erp/stocktake-detail.vue'
+import Stocktake from '@/views/modules/erp/stocktake.vue'
 import { stocktakeRequest, validCount } from '@/views/modules/erp/stocktake-request'
 
 describe('stocktake', () => {
@@ -43,5 +44,39 @@ describe('stocktake', () => {
     payload.append('file', new Blob(['stocktake']), 'template.xlsx')
     await stocktakeRequest({ $http: http }, '/1/import', { method: 'post', data: payload, params: { revision: 2 } })
     expect(http).toHaveBeenCalledWith({ url: '/erp/stocktake/1/import', method: 'post', data: payload, params: { revision: 2 } })
+  })
+
+  it('shows deletion only for drafts and with the independent permission', () => {
+    const canDelete = Stocktake.methods.canDelete
+    const draft = { completedAt: null }
+    expect(canDelete.call({ isAuth: key => key === 'erp:stocktake:edit' }, draft)).toBe(false)
+    const permitted = { isAuth: key => key === 'erp:stocktake:delete' }
+    expect(canDelete.call(permitted, draft)).toBe(true)
+    expect(canDelete.call(permitted, { completedAt: '2026-12-08 10:00:00' })).toBe(false)
+  })
+
+  it('requires confirmation and sends the displayed revision before refreshing the list', async () => {
+    const task = { id: '45', revision: 6, completedAt: null }
+    const http = jest.fn(() => Promise.resolve({ data: { code: 0 } }))
+    http.adornUrl = url => url
+    http.adornParams = params => params
+    const vm = {
+      deleting: '',
+      page: 2,
+      canDelete: () => true,
+      $confirm: jest.fn(() => Promise.reject(new Error('cancel'))),
+      $message: { success: jest.fn(), error: jest.fn() },
+      $http: http,
+      load: jest.fn()
+    }
+    await Stocktake.methods.deleteTask.call(vm, task)
+    expect(http).not.toHaveBeenCalled()
+    expect(vm.deleting).toBe('')
+    vm.$confirm.mockImplementation(() => Promise.resolve())
+    await Stocktake.methods.deleteTask.call(vm, task)
+    expect(http.mock.calls[0][0].url).toBe('/erp/stocktake/45/delete')
+    expect(http.mock.calls[0][0].params).toEqual({ revision: 6 })
+    expect(vm.load).toHaveBeenCalledWith(2)
+    expect(vm.deleting).toBe('')
   })
 })

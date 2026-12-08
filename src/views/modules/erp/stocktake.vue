@@ -32,9 +32,11 @@
         </template>
       </el-table-column>
       <el-table-column prop="completedAt" label="完成时间" width="170"></el-table-column>
-      <el-table-column label="操作" width="105">
+      <el-table-column label="操作" width="145">
         <template slot-scope="scope">
           <el-button type="text" size="small" @click="$refs.detail.open(scope.row.id)">{{ scope.row.completedAt ? '查看' : '查看/录入' }}</el-button>
+          <el-button v-if="canDelete(scope.row)" type="text" size="small" class="stocktake-delete"
+            :loading="deleting === scope.row.id" :disabled="!!deleting" @click="deleteTask(scope.row)">删除</el-button>
         </template>
       </el-table-column>
     </el-table>
@@ -80,6 +82,7 @@ export default {
       createVisible: false,
       optionLoading: false,
       creating: false,
+      deleting: '',
       filters: { date: '', status: '', warehouseId: '' },
       form: {},
       owners: [],
@@ -101,6 +104,8 @@ export default {
       try {
         const data = await stocktakeRequest(this, '/list', { params: { ...this.filters, page } })
         if (request !== this.listSequence) return
+        const lastPage = Math.max(1, data.page.totalPage)
+        if (page > lastPage) return this.load(lastPage)
         this.items = data.page.list || []
         this.total = data.page.totalCount
         this.page = page
@@ -109,6 +114,26 @@ export default {
       } finally {
         if (request === this.listSequence) this.loading = false
       }
+    },
+    canDelete (task) {
+      return !task.completedAt && this.isAuth('erp:stocktake:delete')
+    },
+    async deleteTask (task) {
+      if (this.deleting || !this.canDelete(task)) return
+      this.deleting = task.id
+      try {
+        try {
+          await this.$confirm(`删除盘库任务 ${task.id}？盘点明细及上传的凭证会一起删除，无法恢复；实际库存不变。`, '删除盘库', {
+            type: 'warning',
+            confirmButtonText: '确认删除'
+          })
+        } catch (_) { return }
+        await stocktakeRequest(this, '/' + task.id + '/delete', { method: 'post', params: { revision: task.revision } })
+        this.$message.success('盘库任务已删除')
+        await this.load(this.page)
+      } catch (e) {
+        this.$message.error(e.message)
+      } finally { this.deleting = '' }
     },
     async openCreate () {
       if (this.optionLoading) return
@@ -142,5 +167,6 @@ export default {
 
 <style scoped>
 .stocktake-select { width: 100%; }
+.stocktake-delete { color: #c43d3d; }
 .el-pagination { margin-top: 12px; }
 </style>
