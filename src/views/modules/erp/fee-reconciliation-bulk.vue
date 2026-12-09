@@ -71,6 +71,9 @@
         </el-upload>
         <span v-if="excel">{{ excel.name }}</span>
         <el-button type="primary" size="small" :disabled="!canPreview || busy" @click="runPreview">开始核对</el-button>
+        <el-button v-if="preview" size="small" :loading="exportingSplit" :disabled="busy || bindingsDirty || !canPreview" @click="exportSplit">
+          下载按批次拆分
+        </el-button>
       </div>
       <div v-if="preview">
         <div class="bulk-fee-toolbar">
@@ -219,6 +222,7 @@
 
 <script>
 import VoucherBankSelect from '@/components/voucher-bank-select'
+import { saveOutboundBill as saveExcelDownload } from '@/utils/outbound-bill-download'
 import { secondaryAllocation } from '@/utils/secondary-settlement'
 
 const root = '/erp/funder-finance/fee-reconciliation'
@@ -243,6 +247,7 @@ export default {
       rows: [],
       selected: {},
       busy: false,
+      exportingSplit: false,
       excel: null,
       statement: null,
       preview: null,
@@ -297,6 +302,23 @@ export default {
     involvedBatchNos (details) {
       const batchNos = (details || []).map(row => String(row.batchNo || '').trim()).filter(Boolean)
       return Array.from(new Set(batchNos)).join('、') || '—'
+    },
+    async exportSplit () {
+      if (!this.preview || !this.canPreview || this.bindingsDirty || this.busy || this.exportingSplit) return
+      this.exportingSplit = true
+      try {
+        const response = await this.$http({
+          url: this.$http.adornUrl(root + '/bulk/split/export'),
+          method: 'post',
+          data: this.matchingPayload(false),
+          responseType: 'blob'
+        })
+        await saveExcelDownload(response, '资方对账按批次拆分.xlsx')
+      } catch (error) {
+        this.$message.error(error.message || '按批次拆分导出失败')
+      } finally {
+        this.exportingSplit = false
+      }
     },
     contractText (values) { return (values || []).join('、') || '—' },
     bindingBatches (details) {
