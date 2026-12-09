@@ -141,6 +141,23 @@
             </el-form-item>
           </el-col>
           <el-col :span="6">
+            <el-form-item label="贴标费">
+              <el-select v-model="dataForm.warehouseLabelFeeType" :disabled="contentReadonly" placeholder="未登记" style="width: 100%;">
+                <el-option label="无" :value="0"></el-option>
+                <el-option label="内标" :value="1"></el-option>
+                <el-option label="外标" :value="2"></el-option>
+              </el-select>
+            </el-form-item>
+          </el-col>
+          <el-col :span="6">
+            <el-form-item label="是否有对掏费">
+              <el-select v-model="dataForm.warehouseDirectTransferFee" :disabled="contentReadonly" placeholder="未登记" style="width: 100%;">
+                <el-option label="无" :value="0"></el-option>
+                <el-option label="有" :value="1"></el-option>
+              </el-select>
+            </el-form-item>
+          </el-col>
+          <el-col :span="6">
             <el-form-item label="收款方式">
               <el-select
                 v-model="dataForm.paymentMode"
@@ -2477,6 +2494,8 @@ export default {
         buyerBankConfirmed: 0,
         funderPaymentConfirmed: 0,
         paymentMode: 1,
+        warehouseLabelFeeType: 0,
+        warehouseDirectTransferFee: 0,
         fullPaymentFileId: '',
         fullPaymentVoucherTemplate: '',
         fullPaymentPayerNameRecognized: '',
@@ -2982,6 +3001,10 @@ export default {
       const source = form || {}
       const previousActiveOutboundBatchId = this.activeOutboundBatchId
       const result = Object.assign(this.defaultForm(), source)
+      if (source.id != null) {
+        result.warehouseLabelFeeType = source.warehouseLabelFeeType == null ? null : source.warehouseLabelFeeType
+        result.warehouseDirectTransferFee = source.warehouseDirectTransferFee == null ? null : source.warehouseDirectTransferFee
+      }
       result.contractSignDate = this.normalizeDateValue(source.contractSignDate)
       result.fileList = source.fileList || []
       if (result.salespersonId && !this.salespersonOptions.some(item => item.id === result.salespersonId)) {

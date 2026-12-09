@@ -46,13 +46,12 @@
         </el-row>
       </section>
 
-      <warehouse-item-fee-editor ref="itemFees" :rate="dataForm"></warehouse-item-fee-editor>
       <section class="fee-section fee-section--storage">
         <div class="fee-section__header">
           <span class="fee-section__index">02</span>
           <div>
             <div class="fee-section__title">基础仓储费用</div>
-            <div class="fee-section__description">仓储、出入库装卸及向二批收取的日常库费</div>
+            <div class="fee-section__description">仓储、出入库装卸、二批日常库费及一次性入库缠膜、分拣/分色费</div>
           </div>
         </div>
         <el-row :gutter="14">
@@ -86,7 +85,90 @@
               <el-input-number v-model="dataForm.secondaryChilledStorageFee" :precision="2" :min="0" :controls="false" style="width: 100%;"></el-input-number>
             </el-form-item>
           </el-col>
+          <el-col :span="12">
+            <el-form-item label="入库缠膜费">
+              <div class="fee-unit-row">
+                <el-input-number v-model="dataForm.wrappingFee" :precision="2" :min="0" :controls="false"></el-input-number>
+                <el-select v-model="dataForm.wrappingFeeUnit">
+                  <el-option label="元/吨" value="TON"></el-option>
+                  <el-option label="元/箱" value="BOX"></el-option>
+                  <el-option label="元/托" value="PALLET"></el-option>
+                  <el-option label="元/柜" value="CONTAINER"></el-option>
+                </el-select>
+              </div>
+            </el-form-item>
+          </el-col>
+          <el-col :span="12">
+            <el-form-item v-if="dataForm.colorFeeMode !== 'ITEM_COUNT'" label="入库分拣费">
+              <div class="fee-unit-row">
+                <el-input-number v-model="dataForm.sortingFee" :precision="2" :min="0" :controls="false"></el-input-number>
+                <el-select v-model="dataForm.sortingFeeUnit">
+                  <el-option label="元/吨" value="TON"></el-option>
+                  <el-option label="元/箱" value="BOX"></el-option>
+                  <el-option label="元/托" value="PALLET"></el-option>
+                  <el-option label="元/柜" value="CONTAINER"></el-option>
+                </el-select>
+              </div>
+            </el-form-item>
+          </el-col>
         </el-row>
+        <warehouse-item-fee-editor ref="itemFees" :rate="dataForm"></warehouse-item-fee-editor>
+
+        <div v-if="dataForm.colorFeeMode !== 'ITEM_COUNT'" class="color-fee-panel">
+          <div class="color-fee-header">
+            <div>
+              <div class="color-fee-title">入库分色费阶梯</div>
+              <div class="color-fee-description">按数量区间设置；命中分色阶梯时不叠加固定分拣费</div>
+            </div>
+            <el-button type="primary" plain size="mini" @click="addColorFeeTier">新增阶梯</el-button>
+          </div>
+          <el-table :data="dataForm.colorFeeTierList" border size="mini" class="color-fee-table">
+            <el-table-column type="index" label="序号" width="55" align="center"></el-table-column>
+            <el-table-column label="数量单位" width="110">
+              <template slot-scope="scope">
+                <el-select v-model="scope.row.rangeUnit" size="mini">
+                  <el-option label="吨" value="TON"></el-option>
+                  <el-option label="箱" value="BOX"></el-option>
+                  <el-option label="柜" value="CONTAINER"></el-option>
+                </el-select>
+              </template>
+            </el-table-column>
+            <el-table-column label="起始数量" width="120">
+              <template slot-scope="scope">
+                <el-input-number v-model="scope.row.rangeStart" :precision="2" :min="0" :controls="false" size="mini"></el-input-number>
+              </template>
+            </el-table-column>
+            <el-table-column label="结束数量" width="120">
+              <template slot-scope="scope">
+                <el-input-number v-model="scope.row.rangeEnd" :precision="2" :min="0" :controls="false" size="mini" placeholder="空=以上"></el-input-number>
+              </template>
+            </el-table-column>
+            <el-table-column label="费用金额" width="120">
+              <template slot-scope="scope">
+                <el-input-number v-model="scope.row.feeAmount" :precision="2" :min="0" :controls="false" size="mini"></el-input-number>
+              </template>
+            </el-table-column>
+            <el-table-column label="费用单位" width="110">
+              <template slot-scope="scope">
+                <el-select v-model="scope.row.feeUnit" size="mini">
+                  <el-option label="元/吨" value="TON"></el-option>
+                  <el-option label="元/箱" value="BOX"></el-option>
+                  <el-option label="元/柜" value="CONTAINER"></el-option>
+                </el-select>
+              </template>
+            </el-table-column>
+            <el-table-column label="备注" min-width="150">
+              <template slot-scope="scope">
+                <el-input v-model="scope.row.remark" size="mini" maxlength="255"></el-input>
+              </template>
+            </el-table-column>
+            <el-table-column label="操作" width="70" align="center">
+              <template slot-scope="scope">
+                <el-button type="text" size="mini" @click="removeColorFeeTier(scope.$index)">删除</el-button>
+              </template>
+            </el-table-column>
+          </el-table>
+        </div>
       </section>
 
       <section class="fee-section fee-section--service">
@@ -94,7 +176,7 @@
           <span class="fee-section__index">03</span>
           <div>
             <div class="fee-section__title">附加服务费用</div>
-            <div class="fee-section__description">维护库存成本使用的一次性附加费，货转费按存货人变更费维护，打托费按缠膜费维护</div>
+            <div class="fee-section__description">维护库存成本使用的一次性附加费，货转费按存货人变更费维护</div>
           </div>
         </div>
         <el-row :gutter="14">
@@ -105,19 +187,6 @@
                 <el-select v-model="dataForm.scanFeeUnit">
                   <el-option label="元/吨" value="TON"></el-option>
                   <el-option label="元/箱" value="BOX"></el-option>
-                </el-select>
-              </div>
-            </el-form-item>
-          </el-col>
-          <el-col :span="12">
-            <el-form-item label="缠膜费">
-              <div class="fee-unit-row">
-                <el-input-number v-model="dataForm.wrappingFee" :precision="2" :min="0" :controls="false"></el-input-number>
-                <el-select v-model="dataForm.wrappingFeeUnit">
-                  <el-option label="元/吨" value="TON"></el-option>
-                  <el-option label="元/箱" value="BOX"></el-option>
-                  <el-option label="元/托" value="PALLET"></el-option>
-                  <el-option label="元/柜" value="CONTAINER"></el-option>
                 </el-select>
               </div>
             </el-form-item>
@@ -140,19 +209,6 @@
               <div class="fee-unit-row">
                 <el-input-number v-model="dataForm.repeatedHandlingFee" :precision="2" :min="0" :controls="false"></el-input-number>
                 <el-select v-model="dataForm.repeatedHandlingFeeUnit">
-                  <el-option label="元/吨" value="TON"></el-option>
-                  <el-option label="元/箱" value="BOX"></el-option>
-                  <el-option label="元/托" value="PALLET"></el-option>
-                  <el-option label="元/柜" value="CONTAINER"></el-option>
-                </el-select>
-              </div>
-            </el-form-item>
-          </el-col>
-          <el-col :span="12">
-            <el-form-item v-if="dataForm.colorFeeMode !== 'ITEM_COUNT'" label="分拣费">
-              <div class="fee-unit-row">
-                <el-input-number v-model="dataForm.sortingFee" :precision="2" :min="0" :controls="false"></el-input-number>
-                <el-select v-model="dataForm.sortingFeeUnit">
                   <el-option label="元/吨" value="TON"></el-option>
                   <el-option label="元/箱" value="BOX"></el-option>
                   <el-option label="元/托" value="PALLET"></el-option>
@@ -243,62 +299,6 @@
             </el-form-item>
           </el-col>
         </el-row>
-
-        <div v-if="dataForm.colorFeeMode !== 'ITEM_COUNT'" class="color-fee-panel">
-          <div class="color-fee-header">
-            <div>
-              <div class="color-fee-title">分色费阶梯</div>
-              <div class="color-fee-description">按数量区间设置不同的分色收费标准</div>
-            </div>
-            <el-button type="primary" plain size="mini" @click="addColorFeeTier">新增阶梯</el-button>
-          </div>
-          <el-table :data="dataForm.colorFeeTierList" border size="mini" class="color-fee-table">
-            <el-table-column type="index" label="序号" width="55" align="center"></el-table-column>
-            <el-table-column label="数量单位" width="110">
-              <template slot-scope="scope">
-                <el-select v-model="scope.row.rangeUnit" size="mini">
-                  <el-option label="吨" value="TON"></el-option>
-                  <el-option label="箱" value="BOX"></el-option>
-                  <el-option label="柜" value="CONTAINER"></el-option>
-                </el-select>
-              </template>
-            </el-table-column>
-            <el-table-column label="起始数量" width="120">
-              <template slot-scope="scope">
-                <el-input-number v-model="scope.row.rangeStart" :precision="2" :min="0" :controls="false" size="mini"></el-input-number>
-              </template>
-            </el-table-column>
-            <el-table-column label="结束数量" width="120">
-              <template slot-scope="scope">
-                <el-input-number v-model="scope.row.rangeEnd" :precision="2" :min="0" :controls="false" size="mini" placeholder="空=以上"></el-input-number>
-              </template>
-            </el-table-column>
-            <el-table-column label="费用金额" width="120">
-              <template slot-scope="scope">
-                <el-input-number v-model="scope.row.feeAmount" :precision="2" :min="0" :controls="false" size="mini"></el-input-number>
-              </template>
-            </el-table-column>
-            <el-table-column label="费用单位" width="110">
-              <template slot-scope="scope">
-                <el-select v-model="scope.row.feeUnit" size="mini">
-                  <el-option label="元/吨" value="TON"></el-option>
-                  <el-option label="元/箱" value="BOX"></el-option>
-                  <el-option label="元/柜" value="CONTAINER"></el-option>
-                </el-select>
-              </template>
-            </el-table-column>
-            <el-table-column label="备注" min-width="150">
-              <template slot-scope="scope">
-                <el-input v-model="scope.row.remark" size="mini" maxlength="255"></el-input>
-              </template>
-            </el-table-column>
-            <el-table-column label="操作" width="70" align="center">
-              <template slot-scope="scope">
-                <el-button type="text" size="mini" @click="removeColorFeeTier(scope.$index)">删除</el-button>
-              </template>
-            </el-table-column>
-          </el-table>
-        </div>
       </section>
 
       <el-row>

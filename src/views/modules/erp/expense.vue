@@ -19,6 +19,8 @@
       <el-form-item>
         <el-select v-model="queryForm.expenseType" clearable placeholder="费用类型" style="width: 170px;">
           <el-option label="入库装卸费" value="INBOUND_HANDLING"></el-option>
+          <el-option label="入库缠膜费" value="INBOUND_WRAPPING"></el-option>
+          <el-option label="入库分拣/分色费" value="INBOUND_SORTING"></el-option>
           <el-option label="出库冷库费" value="OUTBOUND_STORAGE"></el-option>
         </el-select>
       </el-form-item>
@@ -135,6 +137,8 @@ export default {
     },
     expenseTypeLabel (type) {
       if (type === 'INBOUND_HANDLING') return '入库装卸费'
+      if (type === 'INBOUND_WRAPPING') return '入库缠膜费'
+      if (type === 'INBOUND_SORTING') return '入库分拣/分色费'
       if (type === 'OUTBOUND_STORAGE') return '出库冷库费'
       return type || '-'
     },

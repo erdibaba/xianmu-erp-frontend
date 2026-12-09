@@ -225,6 +225,7 @@
             <el-col :span="6"><el-form-item label="结算日期" required><el-date-picker v-model="partialRedemptionForm.settlementDate" type="date" value-format="yyyy-MM-dd" style="width:100%"></el-date-picker></el-form-item></el-col>
             <el-col :span="6"><el-form-item label="赎回后仓库" required><el-select v-model="partialRedemptionForm.targetWarehouseId" filterable style="width:100%" @change="partialWarehouseChange"><el-option v-for="item in partialWarehouseOptions" :key="item.id" :label="item.warehouseName" :value="item.id"></el-option></el-select></el-form-item></el-col>
             <el-col :span="6"><el-form-item label="赎回后货权" required><el-select v-model="partialRedemptionForm.targetOwnershipEntityId" filterable style="width:100%" @change="partialOwnershipChange"><el-option v-for="item in partialOwnershipOptions" :key="item.id" :label="item.entityName" :value="item.id"></el-option></el-select></el-form-item></el-col>
+            <el-col :span="8"><el-form-item label="收取存货人变更费" label-width="150px"><el-select v-model="partialRedemptionForm.warehouseOwnerChangeFee" :disabled="partialSubmitLoading" placeholder="未登记" style="width:100%"><el-option label="否" :value="0"></el-option><el-option label="是" :value="1"></el-option></el-select></el-form-item></el-col>
             <el-col :span="6" v-if="partialRedemptionForm.ruleType === 'WANXIANG'"><el-form-item label="是否计算扫码费" class="partial-scan-fee-item"><el-switch v-model="partialIncludeCodeScanFee" active-text="计算" inactive-text="不计算"></el-switch></el-form-item></el-col>
             <el-col :span="6" v-if="partialRedemptionForm.ruleType === 'WANXIANG'"><el-form-item label="额外仓储天数"><el-input-number v-model="partialRedemptionForm.extraStorageDays" :min="0" :precision="0" :controls="false" style="width:100%"></el-input-number></el-form-item></el-col>
           </el-row>
@@ -315,6 +316,7 @@
           <el-table-column label="利息/资金成本" width="130" align="right"><template slot-scope="scope">{{ money(scope.row.interestAmount) }}</template></el-table-column>
           <el-table-column label="仓储及其他费用" width="140" align="right"><template slot-scope="scope">{{ money(partialHistoryOtherFees(scope.row)) }}</template></el-table-column>
           <el-table-column label="是否计算扫码费" width="130" align="center"><template slot-scope="scope"><el-tag :type="Number(scope.row.includeCodeScanFee || 0) === 1 ? 'success' : 'info'" size="small">{{ Number(scope.row.includeCodeScanFee || 0) === 1 ? '计算' : '不计算' }}</el-tag></template></el-table-column>
+          <el-table-column label="存货人变更费" width="110" align="center"><template slot-scope="scope">{{ scope.row.warehouseOwnerChangeFee == null ? '未登记' : (Number(scope.row.warehouseOwnerChangeFee) === 1 ? '收取' : '不收取') }}</template></el-table-column>
           <el-table-column prop="remark" label="备注" min-width="180" show-overflow-tooltip></el-table-column>
           <el-table-column label="赎回明细" width="100" align="center">
             <template slot-scope="scope">
@@ -731,6 +733,7 @@ const emptyPartialRedemption = loanId => ({
   targetOwnershipName: '',
   ruleType: '',
   includeCodeScanFee: 0,
+  warehouseOwnerChangeFee: 0,
   extraStorageDays: 0,
   totalBoxes: 0,
   totalWeightKg: 0,
@@ -1397,7 +1400,8 @@ export default {
         if (!data || data.code !== 0) throw new Error((data && data.msg) || '计算部分赎回失败')
         const calculated = data.redemption || {}
         const vouchers = this.partialRedemptionForm.voucherList || []
-        this.partialRedemptionForm = Object.assign(emptyPartialRedemption(this.partialLoan.id), this.partialRedemptionForm, calculated, { voucherList: vouchers })
+        const warehouseOwnerChangeFee = this.partialRedemptionForm.warehouseOwnerChangeFee
+        this.partialRedemptionForm = Object.assign(emptyPartialRedemption(this.partialLoan.id), this.partialRedemptionForm, calculated, { voucherList: vouchers, warehouseOwnerChangeFee })
         this.partialSelectedItems.forEach(item => {
           const result = (calculated.itemList || []).find(row => this.partialCandidateKey(row) === this.partialCandidateKey(item))
           if (result) ['billingConfirmItemId', 'billingBasisRequired', 'billingBasisJson', 'billingLineOptions', 'primaryDepositRatioJson'].forEach(key => this.$set(item, key, result[key]))
