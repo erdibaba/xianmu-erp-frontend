@@ -169,6 +169,19 @@
         <div v-if="selectedMissingPrice" class="amount-warning">所选库存存在未匹配到确认函含税采购单价的产品，请核对确认函与装箱单产品后再确认融资。</div>
         <div v-else-if="isOverReference" class="amount-warning">确认融资本金超过所选库存采购货值 {{ money(selectedReferenceAmount) }}，请核对；系统允许继续确认并保留超额标记。</div>
         <spot-financing-ratio-editor v-if="createVisible && isHengmaoFunder" ref="newRatios" :items="selectedRows" :disabled="submitLoading"></spot-financing-ratio-editor>
+        <template v-if="usesBillingBoxes(financeForm.funderName) && newBillingBoxRows.length">
+          <div class="section-head" style="margin-top:16px"><strong>资方计费箱数</strong></div>
+          <div class="support-tip">同一确认函和产品合计填写。系统箱数为小数时，请按资方凭据填写整数。</div>
+          <el-table :data="newBillingBoxRows" border max-height="530" size="small">
+            <el-table-column prop="confirmContractNo" label="确认函合同号" min-width="145"></el-table-column>
+            <el-table-column prop="productCode" label="产品编码" width="110"></el-table-column>
+            <el-table-column prop="productName" label="市场流通名称" min-width="165" show-overflow-tooltip></el-table-column>
+            <el-table-column prop="physicalBoxes" label="系统融资箱数" width="125" align="right"></el-table-column>
+            <el-table-column label="资方计费箱数" width="155">
+              <template slot-scope="scope"><el-input :value="billingBoxValue(scope.row)" :disabled="submitLoading" maxlength="15" placeholder="按资方填写" @input="$set(billingBoxInputs, scope.row.key, $event)"></el-input></template>
+            </el-table-column>
+          </el-table>
+        </template>
         <el-form-item label="备注" style="margin-top:16px"><el-input v-model="financeForm.remark" maxlength="500" show-word-limit></el-input></el-form-item>
       </el-form>
       <span slot="footer"><el-button :disabled="submitLoading" @click="createVisible=false">取消</el-button><el-button type="primary" :disabled="recognizeLoading || depositBusy" :loading="submitLoading" @click="submitFinance">确认融资</el-button></span>
@@ -216,6 +229,22 @@
         <el-table-column v-if="(detailData.funderName || '').indexOf('恒茂') >= 0" label="保证金比例" width="130"><template slot-scope="scope">{{ scope.row.depositRatio == null ? '待补录确认' : `${Number(scope.row.depositRatio) * 100}%` }}</template></el-table-column>
         <el-table-column label="参考货值" width="130" align="right"><template slot-scope="scope">{{ money(scope.row.referenceAmount) }}</template></el-table-column>
       </el-table>
+      <template v-if="usesBillingBoxes(detailData.funderName) && detailBillingBoxRows.length">
+        <div class="section-head" style="margin-top:16px"><strong>资方计费箱数</strong></div>
+        <el-table :data="detailBillingBoxRows" border max-height="530" size="small">
+          <el-table-column prop="confirmContractNo" label="确认函合同号" min-width="145"></el-table-column>
+          <el-table-column prop="productCode" label="产品编码" width="110"></el-table-column>
+          <el-table-column prop="productName" label="市场流通名称" min-width="165" show-overflow-tooltip></el-table-column>
+          <el-table-column prop="physicalBoxes" label="系统融资箱数" width="125" align="right"></el-table-column>
+          <el-table-column label="资方计费箱数" width="160">
+            <template slot-scope="scope">
+              <span v-if="scope.row.confirmedBoxes != null">{{ scope.row.confirmedBoxes }}</span>
+              <el-button v-else-if="canSupplementBillingBoxes" type="text" @click="supplementBillingBoxes(scope.row)">补录</el-button>
+              <span v-else>未登记</span>
+            </template>
+          </el-table-column>
+        </el-table>
+      </template>
       <div v-for="(file, index) in detailData.voucherFiles || []" :key="index">
         {{ index + 1 }}. {{ file.fileName }}
         <el-button type="text" @click="previewVoucher(detailData.id, index)">预览</el-button>
@@ -265,6 +294,7 @@ export default {
       createVisible: false,
       detailVisible: false,
       detailData: {},
+      billingBoxInputs: {},
       depositVisible: false,
       depositLoading: false,
       depositSaving: false,
@@ -310,6 +340,14 @@ export default {
   computed: {
     isShoufaFunder () { return String((this.funderOptions.find(row => row.id === this.financeForm.funderId) || {}).partnerName || this.financeForm.funderName || '').indexOf('首发') >= 0 },
     isHengmaoFunder () { return String((this.funderOptions.find(row => row.id === this.financeForm.funderId) || {}).partnerName || this.financeForm.funderName || '').indexOf('恒茂') >= 0 },
+    newBillingBoxRows () { return this.groupBillingBoxes(this.selectedRows) },
+    detailBillingBoxRows () {
+      const saved = new Map((this.detailData.billingBoxList || []).map(item => [`${item.confirmId}:${item.productId}`, item.billingBoxes]))
+      return this.groupBillingBoxes(this.detailData.itemList || []).map(item => ({ ...item, confirmedBoxes: saved.get(item.key) }))
+    },
+    canSupplementBillingBoxes () {
+      return !this.dataScopeReadonly && this.isAuth('erp:spotfinance:save') && [1, 2].includes(Number(this.detailData.status))
+    },
     depositContracts () { return (this.depositData.contractList || []).filter(row => row.depositAmount == null) },
     depositRatioItems () {
       const ids = (this.depositData.contractList || []).filter(row => this.ratioOnly ? row.depositAmount != null : row.depositAmount == null).map(row => Number(row.confirmId))
@@ -334,8 +372,28 @@ export default {
     emptyForm () { return { funderId: null, funderName: '', confirmAttributionEntityId: null, confirmAttributionEntityName: '', shoufaMode: '', paymentDate: '', recognizedAmount: 0, modifiedAmount: 0, filePath: '', fileName: '', voucherFiles: [], rawText: '', payerNameRecognized: '', payerNameModified: '', payeeNameRecognized: '', payeeNameModified: '', serialNoRecognized: '', serialNoModified: '', remark: '', contractList: [], itemList: [], depositRequired: 0, depositVoucherList: [] } },
     funderChanged () {
       this.financeForm.funderName = (this.funderOptions.find(row => row.id === this.financeForm.funderId) || {}).partnerName || ''
+      this.billingBoxInputs = {}
       this.financeForm.shoufaMode = ''
       if (/首发|恒茂/.test(this.financeForm.funderName)) this.financeForm.depositRequired = 1
+    },
+    usesBillingBoxes (funderName) { return /首发|恒茂|超跃/.test(funderName || '') },
+    groupBillingBoxes (items) {
+      const groups = new Map()
+      items.forEach(item => {
+        if (item.confirmId == null || item.productId == null || Number(item.financingWeightKg) <= 0) return
+        const key = `${item.confirmId}:${item.productId}`
+        if (!groups.has(key)) groups.set(key, { key, confirmId: item.confirmId, productId: item.productId, confirmContractNo: item.confirmContractNo, productCode: item.productCode, productName: item.marketCirculationName || item.productName, boxThousandths: 0 })
+        groups.get(key).boxThousandths += Math.round(Number(item.financingBoxes || 0) * 1000)
+      })
+      return Array.from(groups.values(), row => ({ ...row, physicalBoxes: row.boxThousandths / 1000 }))
+    },
+    billingBoxValue (row) {
+      if (Object.prototype.hasOwnProperty.call(this.billingBoxInputs, row.key)) return this.billingBoxInputs[row.key]
+      return row.physicalBoxes > 0 && Number.isInteger(row.physicalBoxes) ? String(row.physicalBoxes) : ''
+    },
+    billingBoxPayload () {
+      if (!this.usesBillingBoxes(this.financeForm.funderName)) return []
+      return this.newBillingBoxRows.map(row => ({ confirmId: row.confirmId, productId: row.productId, billingBoxes: this.billingBoxValue(row) }))
     },
     attributionEntityChanged () {
       const selected = this.attributionEntityOptions.find(row => Number(row.id) === Number(this.financeForm.confirmAttributionEntityId))
@@ -376,6 +434,7 @@ export default {
       const candidateTable = this.$refs.candidateTable
       if (candidateTable) candidateTable.clearSelection()
       this.financeForm = this.emptyForm()
+      this.billingBoxInputs = {}
       this.voucherSession++
       this.pendingVouchers = 0
       this.voucherQueue = Promise.resolve()
@@ -620,12 +679,13 @@ export default {
         if (!this.validateDeposit()) return
         if (!this.validateRatios()) return
         if (this.selectedRows.some(row => row.financingBoxes === null || row.financingBoxes === undefined || !Number.isFinite(Number(row.financingBoxes)) || Number(row.financingBoxes) < 0 || Number(row.financingBoxes) > Number(row.availableBoxes) || !Number.isFinite(Number(row.financingWeightKg)) || Number(row.financingWeightKg) <= 0 || Number(row.financingWeightKg) > Number(row.availableWeightKg))) { this.$message.warning('请核对本次融资箱数和重量，不能超过可融资数量，重量必须大于0'); return }
+        if (this.billingBoxPayload().some(row => !/^[1-9]\d{0,14}$/.test(row.billingBoxes))) { this.$message.warning('请按资方凭据填写各产品的资方计费箱数，必须为正整数'); return }
         this.submitLoading = true
         let loading
         try {
           if (this.$refs.warehouseCounts && !await this.$refs.warehouseCounts.validate()) return
           if (this.createVisible === false || this._isDestroyed) return
-          const makePayload = () => ({ ...this.financeForm, attributionList: this.$refs.newAttribution ? this.$refs.newAttribution.payload() : [], depositRatioList: this.isHengmaoFunder ? this.$refs.newRatios.payload() : [], depositVoucherList: this.financeForm.depositRequired === 1 ? this.$refs.newDeposit.payload() : [], contractList: this.contractAllocations.map(({ _manual, ...row }) => ({ ...row, allocatedPrincipal: Number(row.allocatedPrincipal) })), itemList: this.selectedRows.map(({ confirmAttributionManual, ...row }) => ({ ...row, financingBoxes: Number(row.financingBoxes), financingWeightKg: Number(row.financingWeightKg) })) })
+          const makePayload = () => ({ ...this.financeForm, billingBoxList: this.billingBoxPayload(), attributionList: this.$refs.newAttribution ? this.$refs.newAttribution.payload() : [], depositRatioList: this.isHengmaoFunder ? this.$refs.newRatios.payload() : [], depositVoucherList: this.financeForm.depositRequired === 1 ? this.$refs.newDeposit.payload() : [], contractList: this.contractAllocations.map(({ _manual, ...row }) => ({ ...row, allocatedPrincipal: Number(row.allocatedPrincipal) })), itemList: this.selectedRows.map(({ confirmAttributionManual, ...row }) => ({ ...row, financingBoxes: Number(row.financingBoxes), financingWeightKg: Number(row.financingWeightKg) })) })
           const version = () => ({ payload: makePayload(), confirms: this.selectedConfirmIds, sequence: this.candidateRequestSeq, visible: this.createVisible })
           const original = JSON.stringify(version())
           const { boxWeightRows, confirmBoxWeight } = await import('@/utils/box-weight-warning')
@@ -647,6 +707,20 @@ export default {
       })
     },
     openDetail (id) { this.detailVisible = true; this.detailData = {}; this.$http({ url: this.$http.adornUrl(`/erp/spot-financing/info/${id}`), method: 'get' }).then(({ data }) => { if (data && data.code === 0) this.detailData = data.financing || {} }) },
+    supplementBillingBoxes (row) {
+      const id = this.detailData.id
+      this.$prompt('请按原融资凭据填写资方确认的总箱数，补录后请重算待确认对账。', `补录 ${row.confirmContractNo} / ${row.productCode} 资方计费箱数`, {
+        inputPattern: /^[1-9]\d{0,14}$/, inputErrorMessage: '请输入最多15位的正整数'
+      }).then(({ value }) => this.$http({
+        url: this.$http.adornUrl(`/erp/spot-financing/billing-boxes/supplement/${id}`),
+        method: 'post',
+        data: this.$http.adornData({ confirmId: row.confirmId, productId: row.productId, billingBoxes: value })
+      })).then(({ data }) => {
+        if (!data || data.code !== 0) return this.$message.error((data && data.msg) || '资方计费箱数补录失败')
+        this.$message.success('资方计费箱数已补录')
+        this.openDetail(id)
+      }).catch(error => { if (error !== 'cancel' && error !== 'close') this.$message.error('资方计费箱数补录失败') })
+    },
     validateDeposit () {
       if (this.financeForm.depositRequired !== 1) return true
       const error = this.$refs.newDeposit ? this.$refs.newDeposit.validate(true) : '请填写合同保证金资料'
