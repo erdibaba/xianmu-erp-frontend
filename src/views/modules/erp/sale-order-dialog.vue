@@ -1260,14 +1260,19 @@
                 </el-button>
               </el-col>
             </el-row>
-            <div v-if="dataForm.outboundSummaryList && dataForm.outboundSummaryList.length" class="outbound-adjustment-summary">
-              <span>整单多退少补汇总：</span>
-              <strong v-if="outboundAdjustmentReady" :class="outboundAdjustmentTotal >= 0 ? 'refund' : 'supplement'">
-                {{ outboundAdjustmentTotal >= 0 ? '应退款' : '应补款' }} ¥{{ Math.abs(outboundAdjustmentTotal).toFixed(2) }}
-              </strong>
-              <strong v-else class="pending-adjustment">待整单出库完成后计算</strong>
-              <span class="summary-tip">按所有有效出库批次汇总，整单箱数匹配完成后再计算金额，避免部分出库阶段误判。</span>
-            </div>
+            <sale-outbound-difference v-if="visible && dataForm.id && dataForm.outboundSummaryList && dataForm.outboundSummaryList.length"
+              :key="`outbound-difference-${dataForm.id}-${outboundTableVersion}`" :sale-id="dataForm.id" :completed="outboundCompleted" :editable="attachmentEditable && isAuth('erp:tradeorder:update')"
+              @show-legacy="outboundDifferenceLegacyOrderId = $event ? String(dataForm.id) : ''"
+              @preview="previewFile" @download="downloadFile">
+              <div class="outbound-adjustment-summary">
+                <span>整单多退少补汇总：</span>
+                <strong v-if="outboundAdjustmentReady && outboundCompleted" :class="outboundAdjustmentTotal >= 0 ? 'refund' : 'supplement'">
+                  {{ outboundAdjustmentTotal >= 0 ? '应退款' : '应补款' }} ¥{{ Math.abs(outboundAdjustmentTotal).toFixed(2) }}
+                </strong>
+                <strong v-else class="pending-adjustment">待整单出库完成后计算</strong>
+                <span v-if="outboundCompleted" class="summary-tip">历史原口径，未自动重算。</span>
+              </div>
+            </sale-outbound-difference>
             <el-table
               v-if="dataForm.outboundSummaryList && dataForm.outboundSummaryList.length"
               :key="`outbound-summary-${outboundTableVersion}`"
@@ -1303,7 +1308,7 @@
               <el-table-column label="单价" width="95" align="right">
                 <template slot-scope="scope">{{ formatNumber(scope.row.salePriceKg, 2) }}</template>
               </el-table-column>
-              <el-table-column label="应退/应补" width="115" align="right">
+              <el-table-column v-if="outboundDifferenceLegacyOrderId === String(dataForm.id)" label="原口径应退/应补" width="132" align="right">
                 <template slot-scope="scope">
                   <span v-if="outboundAdjustmentReady" :class="Number(scope.row.adjustmentAmount || 0) >= 0 ? 'refund' : 'supplement'">
                     {{ formatNumber(scope.row.adjustmentAmount, 2) }}
@@ -2043,11 +2048,13 @@
 
 <script>
 import SaleOutboundBatchDialog from './sale-outbound-batch-dialog'
+import SaleOutboundDifference from './sale-outbound-difference'
 import { outboundReceiptPlanError, outboundReceiptRowKey } from './outbound-receipt-plan'
 
 export default {
   components: {
-    SaleOutboundBatchDialog
+    SaleOutboundBatchDialog,
+    SaleOutboundDifference
   },
   data () {
     return {
@@ -2059,6 +2066,7 @@ export default {
       uploadLoading: false,
       confirmLoading: false,
       outboundSaveLoading: false,
+      outboundDifferenceLegacyOrderId: '',
       outboundPlanImporting: false,
       outboundBatchLoading: false,
       outboundBatchDialogVisible: false,
