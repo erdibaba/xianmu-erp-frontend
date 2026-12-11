@@ -104,6 +104,18 @@
         </el-date-picker>
       </el-form-item>
       <el-form-item>
+        <el-date-picker
+          class="sale-order-date-range"
+          v-model="queryForm.outboundDateRange"
+          type="daterange"
+          value-format="yyyy-MM-dd"
+          range-separator="至"
+          start-placeholder="出库开始日期"
+          end-placeholder="出库结束日期"
+          style="width: 300px;">
+        </el-date-picker>
+      </el-form-item>
+      <el-form-item>
         <el-button type="primary" @click="searchHandle()">查询</el-button>
         <el-button v-if="isAuth('erp:tradeorder:save')" type="success" @click="addHandle()">新增销售单</el-button>
         <el-button type="success" plain :loading="exportSubmitting" @click="exportSalesOrders()">导出销售数据</el-button>
@@ -454,7 +466,8 @@ export default {
         sellingEntityId: '',
         secondaryPartnerId: '',
         warehouseId: '',
-        contractSignDateRange: []
+        contractSignDateRange: [],
+        outboundDateRange: []
       },
       sellingEntityOptions: [],
       secondaryPartnerOptions: [],
@@ -550,6 +563,7 @@ export default {
     },
     buildQueryParams () {
       const range = this.queryForm.contractSignDateRange || []
+      const outboundRange = this.queryForm.outboundDateRange || []
       return {
         keyword: this.queryForm.keyword,
         saleType: this.queryForm.saleType,
@@ -561,7 +575,9 @@ export default {
         secondaryPartnerId: this.queryForm.secondaryPartnerId,
         warehouseId: this.queryForm.warehouseId,
         contractSignDateStart: range[0] || '',
-        contractSignDateEnd: range[1] || ''
+        contractSignDateEnd: range[1] || '',
+        outboundDateStart: outboundRange[0] || '',
+        outboundDateEnd: outboundRange[1] || ''
       }
     },
     loadQueryOptions () {
