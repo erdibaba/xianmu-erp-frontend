@@ -6,7 +6,8 @@
       <template v-if="funds">
         <div class="funds-summary">
           <div><span>销售总金额（元）</span><strong class="erp-sale-amount">{{ money(funds.saleAmount, '待定价') }}</strong></div>
-          <div><span>已确认定金（元）</span><strong>{{ money(funds.depositAmount, depositLabel) }}</strong></div>
+          <div><span>已确认定金（元）</span><strong>{{ money(funds.depositAmount, '无已确认金额') }}</strong></div>
+          <div><span>定金付清状态</span><strong>{{ depositLabel }}</strong></div>
         </div>
         <section>
           <h4>定金水单</h4>
@@ -57,13 +58,15 @@
 </template>
 
 <script>
+import { depositLabels } from './sale-deposit-status'
+
 export default {
   data () {
     return { visible: false, loading: false, error: '', orderId: null, orderNo: '', funds: null, request: 0 }
   },
   computed: {
     depositLabel () {
-      return this.funds && this.funds.depositStatus === 'NOT_APPLICABLE' ? '不适用' : '未付'
+      return this.funds ? depositLabels[this.funds.depositStatus] || '-' : '-'
     }
   },
   methods: {

@@ -144,7 +144,7 @@
       <el-table-column prop="secondaryPartnerName" label="二批商" min-width="180" show-overflow-tooltip></el-table-column>
       <el-table-column label="定金状态" width="90" align="center">
         <template slot-scope="scope">
-          <el-tag v-if="scope.row.listDepositStatus" size="mini" :type="scope.row.listDepositStatus === 'PAID' ? 'success' : (scope.row.listDepositStatus === 'UNPAID' ? 'warning' : 'info')">
+          <el-tag v-if="scope.row.listDepositStatus" size="mini" :type="depositStatusType(scope.row.listDepositStatus)">
             {{ depositLabels[scope.row.listDepositStatus] }}
           </el-tag>
           <span v-else>-</span>
@@ -427,6 +427,7 @@ import SalePriceAdjustDialog from './sale-price-adjust-dialog'
 import SalesExportTasks from './sales-export-tasks'
 import SaleStorageReminderTag from './sale-storage-reminder-tag'
 import SaleFundsDialog from './sale-funds-dialog'
+import { depositLabels, depositStatusType } from './sale-deposit-status'
 import { contractDocumentErrorMessage, saveContractDocumentsZip } from '@/utils/contract-document-download'
 
 export default {
@@ -442,7 +443,7 @@ export default {
   },
   data () {
     return {
-      depositLabels: { PAID: '已付', UNPAID: '未付', NOT_APPLICABLE: '不适用' },
+      depositLabels,
       queryForm: {
         keyword: '',
         saleType: '',
@@ -504,6 +505,7 @@ export default {
     this.getDataList()
   },
   methods: {
+    depositStatusType,
     futuresToSpotCompleted (id) {
       this.getDataList()
       this.editHandle(id)

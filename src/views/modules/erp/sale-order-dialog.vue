@@ -1975,56 +1975,101 @@
       <div class="bank-slip-detail">
         <div class="bank-slip-detail-header">
           <span>销售单号：{{ dataForm.orderNo || '-' }}</span>
-          <span>定金为非必填记录</span>
+          <el-tag size="mini" :type="depositStatusType(dataForm.listDepositStatus)">{{ depositLabels[dataForm.listDepositStatus] || '-' }}</el-tag>
         </div>
         <el-alert
-          title="定金确认金额可在分批付款的出库批次中由业务手工选择抵扣，用于减少该批次二批计息本金；不影响仓储费、库存锁定和资方还款。"
+          title="请逐张核对定金金额和打款日期。出库批次只填抵扣总额，系统按打款日期先后分配水单余额。"
           type="info"
+          :closable="false"
+          show-icon>
+        </el-alert>
+        <el-alert
+          v-if="depositDeductedAmount > 0"
+          :title="'出库批次已抵扣定金 ¥' + formatNumber(depositDeductedAmount, 2) + '，不能删除定金水单。'"
+          type="warning"
           :closable="false"
           show-icon>
         </el-alert>
         <div class="bank-slip-card deposit-card">
           <div class="bank-slip-card-title">确认结果</div>
-          <el-form label-width="100px" size="mini">
+          <el-form label-width="120px" size="mini">
             <el-form-item label="定金金额">
               <el-input
                 v-model="dataForm.depositAmountModified"
-                :disabled="readonly"
+                :disabled="!depositEvidenceEditable || depositBusy"
                 placeholder="可粘贴155,794.12">
               </el-input>
             </el-form-item>
-            <el-form-item label="打款日期">
+            <el-form-item label="销售账单汇款日期">
               <el-date-picker
                 v-model="dataForm.depositDateModified"
                 type="date"
                 value-format="yyyy-MM-dd"
-                :disabled="readonly"
-                placeholder="选择打款日期"
+                :disabled="!depositEvidenceEditable || depositBusy"
+                placeholder="首次未填时取最早确认日期"
                 style="width: 100%;">
               </el-date-picker>
             </el-form-item>
           </el-form>
           <div class="summary-tip">{{ bankVoucherSupportTip }}</div>
         </div>
+        <el-table v-if="dataForm.depositVoucherList && dataForm.depositVoucherList.length" :data="dataForm.depositVoucherList" border size="mini" class="deposit-voucher-table">
+          <el-table-column type="index" label="序号" width="55"></el-table-column>
+          <el-table-column prop="fileName" label="水单文件" min-width="180" show-overflow-tooltip></el-table-column>
+          <el-table-column label="本张拆分金额" width="150">
+            <template slot-scope="scope"><el-input v-model="scope.row.splitAmount" :disabled="!depositEvidenceEditable || depositBusy" size="mini" placeholder="本张金额"></el-input></template>
+          </el-table-column>
+          <el-table-column label="本张打款日期" width="175">
+            <template slot-scope="scope">
+              <el-date-picker
+                v-model="scope.row.depositPaymentDate"
+                type="date"
+                size="mini"
+                value-format="yyyy-MM-dd"
+                :disabled="!depositEvidenceEditable || depositBusy"
+                :placeholder="scope.row.depositDateRecognized ? '识别 ' + scope.row.depositDateRecognized : '请选择打款日期'"
+                style="width: 100%;">
+              </el-date-picker>
+              <span v-if="scope.row.depositDateSuggested" class="summary-tip">识别预填，待保存确认</span>
+            </template>
+          </el-table-column>
+          <el-table-column label="水单银行" width="180">
+            <template slot-scope="scope"><el-input v-model="scope.row.bankName" :disabled="!depositEvidenceEditable || depositBusy" size="mini" placeholder="请选择或填写银行"></el-input></template>
+          </el-table-column>
+          <el-table-column label="银行流水单号" min-width="200">
+            <template slot-scope="scope"><el-input v-model="scope.row.serialNo" :disabled="!depositEvidenceEditable || depositBusy" size="mini" placeholder="请输入流水单号"></el-input></template>
+          </el-table-column>
+          <el-table-column v-if="depositEvidenceEditable" label="操作" width="74" fixed="right" align="center">
+            <template slot-scope="scope">
+              <el-button type="text" size="mini" :disabled="depositBusy || depositDeductedAmount > 0" @click="deleteDepositVoucher(scope.row)">删除</el-button>
+            </template>
+          </el-table-column>
+        </el-table>
         <div class="bank-slip-detail-actions">
           <el-button
-            v-if="!readonly"
+            v-if="depositEvidenceEditable"
             size="mini"
             type="primary"
             plain
+            :disabled="depositBusy"
             :loading="uploadLoading && currentUploadType === 'SALE_DEPOSIT_VOUCHER'"
             @click="triggerDepositUpload">
-            {{ depositUploaded ? '重新上传识别' : '上传定金水单识别' }}
+            上传定金水单识别
           </el-button>
           <el-button
-            v-if="!readonly && depositUploaded"
+            v-if="depositEvidenceEditable && depositUploaded"
             size="mini"
             type="primary"
             plain
+            :disabled="depositBusy"
             :loading="depositSaving"
             @click="saveDepositVoucher">
             保存确认结果
           </el-button>
+          <el-button v-if="depositEditable && dataForm.listDepositStatus === 'UNCLEARED'" size="mini" type="success"
+            :disabled="depositBusy" :loading="depositClearanceSaving" @click="setDepositClearance(true)">定金已付清</el-button>
+          <el-button v-if="depositEditable && dataForm.listDepositStatus === 'CLEARED'" size="mini" type="warning" plain
+            :disabled="depositBusy" :loading="depositClearanceSaving" @click="setDepositClearance(false)">撤销付清</el-button>
           <el-button v-if="dataForm.depositFile" size="mini" type="primary" plain @click="previewFile(dataForm.depositFile)">
             预览水单原件
           </el-button>
@@ -2047,6 +2092,7 @@
 </template>
 
 <script>
+import { depositLabels, depositStatusType } from './sale-deposit-status'
 import SaleOutboundBatchDialog from './sale-outbound-batch-dialog'
 import SaleOutboundDifference from './sale-outbound-difference'
 import { outboundReceiptPlanError, outboundReceiptRowKey } from './outbound-receipt-plan'
@@ -2077,6 +2123,10 @@ export default {
       fullPaymentSaving: false,
       depositDialogVisible: false,
       depositSaving: false,
+      depositClearanceSaving: false,
+      depositEditorSnapshot: '',
+      depositLabels,
+      depositDeleting: false,
       depositDeductionSaving: false,
       globalLoadingCount: 0,
       currentUploadType: '',
@@ -2231,6 +2281,18 @@ export default {
     },
     depositUploaded () {
       return !!(this.dataForm.depositFileId || this.dataForm.depositFile)
+    },
+    depositEditable () {
+      return this.attachmentEditable && this.isAuth('erp:tradeorder:update')
+    },
+    depositEvidenceEditable () {
+      return this.depositEditable && this.dataForm.listDepositStatus !== 'CLEARED'
+    },
+    depositDeductedAmount () {
+      return this.parseAmountValue(this.dataForm.depositDeductedAmount)
+    },
+    depositBusy () {
+      return this.depositDeleting || this.depositSaving || this.depositClearanceSaving || this.uploadLoading || this.detailLoading || this.depositDeductionSaving
     },
     fullPaymentAmountDiffVisible () {
       return Math.abs(this.parseAmountValue(this.dataForm.fullPaymentAmountDiff)) >= 0.01
@@ -2911,13 +2973,53 @@ export default {
       })
     },
     openDepositDialog () {
+      this.depositEditorSnapshot = this.depositEditorKey()
       this.depositDialogVisible = true
     },
-    triggerDepositUpload () {
-      if (!this.dataForm.id) {
-        this.$message.error('请先保存销售单')
-        return
+    depositStatusType,
+    depositEditorKey () {
+      return JSON.stringify([
+        this.dataForm.depositAmountModified,
+        this.dataForm.depositDateModified,
+        this.dataForm.depositVoucherList.map(file => [file.id, file.splitAmount, file.depositPaymentDate, file.bankName, file.serialNo])
+      ])
+    },
+    async setDepositClearance (cleared) {
+      if (!this.depositEditable || this.depositBusy) return
+      if (cleared && this.depositEditorKey() !== this.depositEditorSnapshot) {
+        return this.$message.warning('请先保存定金确认结果，再确认定金已付清')
       }
+      const expectedAmount = this.parseAmountValue(this.dataForm.depositAmountModified)
+      const id = this.dataForm.id
+      this.depositClearanceSaving = true
+      try {
+        try {
+          const message = cleared
+            ? `确认累计已收定金 ¥${this.formatNumber(expectedAmount, 2)}，且客户已付清约定定金？`
+            : '撤销后可以继续补传或调整定金水单，已确认实收和抵扣金额不变。'
+          await this.$confirm(message, cleared ? '定金已付清' : '撤销付清', { type: 'warning' })
+        } catch (e) { return }
+        if (!this.visible || !this.depositDialogVisible || this.dataForm.id !== id || !this.depositEditable) return
+        const { data } = await this.$http({
+          url: this.$http.adornUrl('/erp/saleorder/deposit/clearance'),
+          method: 'post',
+          data: this.$http.adornData({ id, cleared, expectedAmount: cleared ? expectedAmount : null })
+        })
+        if (!data || data.code !== 0 || !data.depositStatus) throw new Error((data && data.msg) || '定金状态更新失败')
+        if (this.visible && this.dataForm.id === id) {
+          this.$set(this.dataForm, 'listDepositStatus', data.depositStatus)
+          this.depositEditorSnapshot = this.depositEditorKey()
+        }
+        this.$emit('refreshDataList')
+        this.$message.success(cleared ? '已标记定金付清' : '已撤销付清')
+      } catch (e) {
+        this.$message.error(e.message || '定金状态更新失败')
+      } finally {
+        this.depositClearanceSaving = false
+      }
+    },
+    triggerDepositUpload () {
+      if (!this.depositEvidenceEditable || this.depositBusy) return
       this.currentUploadType = 'SALE_DEPOSIT_VOUCHER'
       this.$nextTick(() => {
         if (this.$refs.depositUploadInput) {
@@ -2928,7 +3030,7 @@ export default {
     },
     depositUploadChangeHandle (event) {
       const files = Array.from((event.target && event.target.files) || [])
-      if (!files.length || !this.dataForm.id) return
+      if (!files.length || !this.depositEvidenceEditable || this.depositBusy) return
       const formData = new FormData()
       formData.append('saleOrderId', this.dataForm.id)
       formData.append('file', files[0])
@@ -2943,6 +3045,7 @@ export default {
         if (data && data.code === 0) {
           this.$message.success('定金水单识别成功')
           this.dataForm = this.normalizeForm(data.saleOrder || this.dataForm)
+          this.depositEditorSnapshot = this.depositEditorKey()
           this.$emit('refreshDataList')
         } else {
           this.$message.error((data && data.msg) || '定金水单识别失败')
@@ -2954,15 +3057,49 @@ export default {
         this.currentUploadType = ''
       })
     },
+    async deleteDepositVoucher (file) {
+      if (!file || !file.id || !this.depositEvidenceEditable || this.depositBusy || this.depositDeductedAmount > 0) return
+      const saleOrderId = this.dataForm.id
+      const vouchers = this.dataForm.depositVoucherList
+      if (!vouchers.some(row => String(row.id) === String(file.id))) return
+      const last = vouchers.length === 1
+      const consequence = last ? '这是最后一张水单，删除后会清空定金金额和打款日期。' : '删除后请重新核对其余水单的拆分金额和定金总额。'
+      this.depositDeleting = true
+      try {
+        try {
+          await this.$confirm('确认删除定金水单「' + file.fileName + '」？' + consequence, '删除定金水单', {
+            confirmButtonText: last ? '删除并清空定金' : '删除',
+            cancelButtonText: '取消',
+            type: 'warning'
+          })
+        } catch (e) { return }
+        if (!this.visible || !this.depositDialogVisible || this.dataForm.id !== saleOrderId || !this.depositEvidenceEditable || this.depositDeductedAmount > 0) return
+        const { data } = await this.withGlobalLoading(this.$http({
+          url: this.$http.adornUrl('/erp/saleorder/delete/file/' + file.id),
+          method: 'post',
+          params: this.$http.adornParams({ clearLastDeposit: last })
+        }))
+        if (!data || data.code !== 0) throw new Error((data && data.msg) || '删除定金水单失败')
+        this.$emit('refreshDataList')
+        if (!this.visible || this.dataForm.id !== saleOrderId) return
+        await this.refreshDetail()
+        this.depositEditorSnapshot = this.depositEditorKey()
+        this.$message.success(last ? '定金水单已删除，金额和打款日期已清空' : '定金水单已删除，请核对并保存确认结果')
+      } catch (error) {
+        this.$message.error(error.message || '删除定金水单失败')
+      } finally {
+        this.depositDeleting = false
+      }
+    },
     saveDepositVoucher () {
-      if (!this.dataForm.id) return
+      if (!this.depositEvidenceEditable || this.depositBusy) return
       const amount = this.parseAmountValue(this.dataForm.depositAmountModified)
       if (!(amount > 0)) {
         this.$message.error('定金金额必须大于0')
         return
       }
-      if (!this.dataForm.depositDateModified) {
-        this.$message.error('请选择定金打款日期')
+      if (this.dataForm.depositVoucherList.some(voucher => this.parseAmountValue(voucher.splitAmount) > 0 && !voucher.depositPaymentDate)) {
+        this.$message.error('请选择每张有金额的定金水单的打款日期')
         return
       }
       this.depositSaving = true
@@ -2972,12 +3109,14 @@ export default {
         data: this.$http.adornData({
           id: this.dataForm.id,
           depositAmountModified: amount,
-          depositDateModified: this.dataForm.depositDateModified
+          depositDateModified: this.dataForm.depositDateModified,
+          depositVoucherList: this.dataForm.depositVoucherList || []
         })
       })).then(({ data }) => {
         if (data && data.code === 0) {
           this.$message.success('定金确认结果已保存')
           this.dataForm = this.normalizeForm(data.saleOrder || this.dataForm)
+          this.depositEditorSnapshot = this.depositEditorKey()
           this.$emit('refreshDataList')
         } else {
           this.$message.error((data && data.msg) || '保存失败')
