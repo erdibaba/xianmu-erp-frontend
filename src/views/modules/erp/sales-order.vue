@@ -51,6 +51,17 @@
         </el-select>
       </el-form-item>
       <el-form-item>
+        <el-select v-model="queryForm.depositStatus" clearable placeholder="定金状态（全部）" style="width: 152px;" @change="searchHandle">
+          <el-option v-for="(label, value) in depositLabels" :key="value" :label="label" :value="value"></el-option>
+        </el-select>
+      </el-form-item>
+      <el-form-item>
+        <el-select v-model="queryForm.completionStatus" clearable placeholder="出清状态（全部）" style="width: 152px;" @change="searchHandle">
+          <el-option label="未出清" value="OPEN"></el-option>
+          <el-option label="已出清" value="CLEARED"></el-option>
+        </el-select>
+      </el-form-item>
+      <el-form-item>
         <el-select v-model="queryForm.sellingEntityId" clearable filterable placeholder="销售主体" style="width: 190px;">
           <el-option
             v-for="item in sellingEntityOptions"
@@ -104,7 +115,10 @@
       <el-table-column prop="orderNo" label="销售单号" min-width="150" show-overflow-tooltip>
         <template slot-scope="scope">
           <span>{{ scope.row.orderNo }}</span>
-          <sale-storage-reminder-tag :reminder="scope.row.storageReminder"></sale-storage-reminder-tag>
+          <div class="sale-order-flags">
+            <sale-storage-reminder-tag :reminder="scope.row.storageReminder"></sale-storage-reminder-tag>
+            <el-button v-if="isAuth('erp:tradeorder:info')" type="text" size="mini" @click="$refs.saleFunds.open(scope.row)">资金</el-button>
+          </div>
         </template>
       </el-table-column>
       <el-table-column label="类型" width="100" align="center" show-overflow-tooltip>
@@ -128,6 +142,20 @@
       </el-table-column>
       <el-table-column v-if="false" prop="sellingEntityName" label="销售主体" min-width="190" show-overflow-tooltip></el-table-column>
       <el-table-column prop="secondaryPartnerName" label="二批商" min-width="180" show-overflow-tooltip></el-table-column>
+      <el-table-column label="定金状态" width="90" align="center">
+        <template slot-scope="scope">
+          <el-tag v-if="scope.row.listDepositStatus" size="mini" :type="scope.row.listDepositStatus === 'PAID' ? 'success' : (scope.row.listDepositStatus === 'UNPAID' ? 'warning' : 'info')">
+            {{ depositLabels[scope.row.listDepositStatus] }}
+          </el-tag>
+          <span v-else>-</span>
+        </template>
+      </el-table-column>
+      <el-table-column label="销售单完成状态" width="124" align="center">
+        <template slot-scope="scope">
+          <el-tag v-if="Number(scope.row.outboundReceiptConfirmed) === 1" size="mini" type="success">已出清</el-tag>
+          <span v-else>{{ scope.row.outboundProgressPercent == null ? '-' : scope.row.outboundProgressPercent + '%' }}</span>
+        </template>
+      </el-table-column>
       <el-table-column label="创建时间" width="160" align="center" show-overflow-tooltip>
         <template slot-scope="scope">{{ formatDateTime(scope.row.createTime) || '-' }}</template>
       </el-table-column>
@@ -310,6 +338,7 @@
     </el-pagination>
 
     <sales-export-tasks ref="salesExportTasks" @active-count="exportActiveCount = $event" @submitting="exportSubmitting = $event"></sales-export-tasks>
+    <sale-funds-dialog ref="saleFunds"></sale-funds-dialog>
     <sale-order-dialog
       v-if="dialogVisible"
       ref="dialog"
@@ -397,6 +426,7 @@ import SaleOrderAdjustDialog from './sale-order-adjust-dialog'
 import SalePriceAdjustDialog from './sale-price-adjust-dialog'
 import SalesExportTasks from './sales-export-tasks'
 import SaleStorageReminderTag from './sale-storage-reminder-tag'
+import SaleFundsDialog from './sale-funds-dialog'
 import { contractDocumentErrorMessage, saveContractDocumentsZip } from '@/utils/contract-document-download'
 
 export default {
@@ -407,15 +437,19 @@ export default {
     SaleOrderAdjustDialog,
     SalePriceAdjustDialog,
     SalesExportTasks,
-    SaleStorageReminderTag
+    SaleStorageReminderTag,
+    SaleFundsDialog
   },
   data () {
     return {
+      depositLabels: { PAID: '已付', UNPAID: '未付', NOT_APPLICABLE: '不适用' },
       queryForm: {
         keyword: '',
         saleType: '',
         status: '',
         riskStatus: '',
+        depositStatus: '',
+        completionStatus: '',
         sellingEntityId: '',
         secondaryPartnerId: '',
         warehouseId: '',
@@ -519,6 +553,8 @@ export default {
         saleType: this.queryForm.saleType,
         status: this.queryForm.status,
         riskStatus: this.queryForm.riskStatus,
+        depositStatus: this.queryForm.depositStatus,
+        completionStatus: this.queryForm.completionStatus,
         sellingEntityId: this.queryForm.sellingEntityId,
         secondaryPartnerId: this.queryForm.secondaryPartnerId,
         warehouseId: this.queryForm.warehouseId,
@@ -960,6 +996,7 @@ export default {
 </script>
 
 <style scoped>
+.sale-order-flags { display: flex; align-items: center; gap: 6px; }
 .sale-order-date-range /deep/ .el-range-separator {
   box-sizing: content-box;
   flex: 0 0 24px;

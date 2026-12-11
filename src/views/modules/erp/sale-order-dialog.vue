@@ -650,44 +650,7 @@
           </div>
           <el-button size="mini" type="primary" plain @click="openDepositDialog">定金详情</el-button>
         </div>
-        <el-tabs v-if="dataForm.id" value="signedContract">
-          <el-tab-pane label="盖章合同" name="signedContract">
-            <div class="attachment-toolbar">
-              <el-button
-                v-if="attachmentEditable && canUploadStep('SIGNED_CONTRACT')"
-                size="mini"
-                type="primary"
-                plain
-                @click="triggerUpload('SIGNED_CONTRACT')">
-                上传盖章合同
-              </el-button>
-              <el-button
-                v-if="attachmentEditable && canConfirmStep('SIGNED_CONTRACT')"
-                size="mini"
-                type="success"
-                :loading="confirmLoading && currentConfirmType === 'SIGNED_CONTRACT'"
-                @click="confirmStep('SIGNED_CONTRACT')">
-                确认合同无误</el-button>
-            </div>
-            <el-table :data="getFileListByType('SIGNED_CONTRACT')" border size="mini" class="attachment-table">
-              <el-table-column prop="fileName" label="文件名称" min-width="205" show-overflow-tooltip></el-table-column>
-              <el-table-column label="上传时间" width="170" align="center">
-                <template slot-scope="scope">{{ formatDateTime(scope.row.createTime) }}</template>
-              </el-table-column>
-              <el-table-column label="操作" width="120" align="center">
-                <template slot-scope="scope">
-                  <el-button type="text" size="small" @click="previewFile(scope.row)">预览</el-button>
-                  <el-button type="text" size="small" @click="downloadFile(scope.row)">下载</el-button>
-                </template>
-              </el-table-column>
-              <el-table-column label="删除" width="100" align="center">
-                <template slot-scope="scope">
-                  <el-button v-if="attachmentEditable && canDeleteStep('SIGNED_CONTRACT')" type="text" size="small" @click="deleteFile(scope.row)">删除</el-button>
-                </template>
-              </el-table-column>
-            </el-table>
-          </el-tab-pane>
-
+        <el-tabs v-if="dataForm.id" value="outboundReceipt">
           <el-tab-pane v-if="false" label="二批打款凭证" name="buyerPayment">
             <div class="attachment-toolbar">
               <el-button
@@ -1684,6 +1647,43 @@
               <el-table-column label="删除" width="100" align="center">
                 <template slot-scope="scope">
                   <el-button v-if="attachmentEditable && canDeleteStep('OUTBOUND_ATTACHMENT')" type="text" size="small" @click="deleteFile(scope.row)">删除</el-button>
+                </template>
+              </el-table-column>
+            </el-table>
+          </el-tab-pane>
+
+          <el-tab-pane label="盖章合同" name="signedContract">
+            <div class="attachment-toolbar">
+              <el-button
+                v-if="attachmentEditable && canUploadStep('SIGNED_CONTRACT')"
+                size="mini"
+                type="primary"
+                plain
+                @click="triggerUpload('SIGNED_CONTRACT')">
+                上传盖章合同
+              </el-button>
+              <el-button
+                v-if="attachmentEditable && canConfirmStep('SIGNED_CONTRACT')"
+                size="mini"
+                type="success"
+                :loading="confirmLoading && currentConfirmType === 'SIGNED_CONTRACT'"
+                @click="confirmStep('SIGNED_CONTRACT')">
+                确认合同无误</el-button>
+            </div>
+            <el-table :data="getFileListByType('SIGNED_CONTRACT')" border size="mini" class="attachment-table">
+              <el-table-column prop="fileName" label="文件名称" min-width="205" show-overflow-tooltip></el-table-column>
+              <el-table-column label="上传时间" width="170" align="center">
+                <template slot-scope="scope">{{ formatDateTime(scope.row.createTime) }}</template>
+              </el-table-column>
+              <el-table-column label="操作" width="120" align="center">
+                <template slot-scope="scope">
+                  <el-button type="text" size="small" @click="previewFile(scope.row)">预览</el-button>
+                  <el-button type="text" size="small" @click="downloadFile(scope.row)">下载</el-button>
+                </template>
+              </el-table-column>
+              <el-table-column label="删除" width="100" align="center">
+                <template slot-scope="scope">
+                  <el-button v-if="attachmentEditable && canDeleteStep('SIGNED_CONTRACT')" type="text" size="small" @click="deleteFile(scope.row)">删除</el-button>
                 </template>
               </el-table-column>
             </el-table>
