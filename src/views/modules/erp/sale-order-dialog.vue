@@ -142,7 +142,7 @@
           </el-col>
           <el-col :span="6">
             <el-form-item label="贴标费">
-              <el-select v-model="dataForm.warehouseLabelFeeType" :disabled="contentReadonly" placeholder="未登记" style="width: 100%;">
+              <el-select v-model="dataForm.warehouseLabelFeeType" :disabled="warehouseFeeRegistrationDisabled" placeholder="未登记" style="width: 100%;">
                 <el-option label="无" :value="0"></el-option>
                 <el-option label="内标" :value="1"></el-option>
                 <el-option label="外标" :value="2"></el-option>
@@ -151,10 +151,22 @@
           </el-col>
           <el-col :span="6">
             <el-form-item label="是否有对掏费">
-              <el-select v-model="dataForm.warehouseDirectTransferFee" :disabled="contentReadonly" placeholder="未登记" style="width: 100%;">
+              <el-select v-model="dataForm.warehouseDirectTransferFee" :disabled="warehouseFeeRegistrationDisabled" placeholder="未登记" style="width: 100%;">
                 <el-option label="无" :value="0"></el-option>
                 <el-option label="有" :value="1"></el-option>
               </el-select>
+              <div v-if="dataForm.id && !readonly && isAuth('erp:tradeorder:update')" class="form-tip">
+                <span v-if="paymentModeLocked">已有出库批次，费用登记不可修改</span>
+                <el-button
+                  v-else
+                  size="mini"
+                  type="text"
+                  :disabled="warehouseFeeRegistrationDisabled"
+                  :loading="warehouseFeeRegistrationSaving"
+                  @click="saveWarehouseFeeRegistration">
+                  保存费用登记
+                </el-button>
+              </div>
             </el-form-item>
           </el-col>
           <el-col :span="6">
@@ -2109,6 +2121,7 @@ export default {
       detailLoading: false,
       previewLoading: false,
       saveLoading: false,
+      warehouseFeeRegistrationSaving: false,
       uploadLoading: false,
       confirmLoading: false,
       outboundSaveLoading: false,
@@ -2275,6 +2288,10 @@ export default {
     },
     paymentModeLocked () {
       return !!this.dataForm.id && Number(this.dataForm.outboundBatchCount || 0) > 0
+    },
+    warehouseFeeRegistrationDisabled () {
+      return this.readonly || this.detailLoading || this.warehouseFeeRegistrationSaving || this.saveLoading ||
+        (!!this.dataForm.id && (this.paymentModeLocked || !this.isAuth('erp:tradeorder:update')))
     },
     fullPaymentUploaded () {
       return !!(this.dataForm.fullPaymentFileId || this.dataForm.fullPaymentFile)
@@ -2899,6 +2916,35 @@ export default {
       }).catch(() => {
         this.refreshDetail()
       })
+    },
+    async saveWarehouseFeeRegistration () {
+      const saleOrderId = this.dataForm.id
+      if (!saleOrderId || this.warehouseFeeRegistrationDisabled) return
+      this.warehouseFeeRegistrationSaving = true
+      try {
+        const { data } = await this.$http({
+          url: this.$http.adornUrl('/erp/saleorder/warehouse-fees/update'),
+          method: 'post',
+          data: this.$http.adornData({
+            saleOrderId,
+            warehouseLabelFeeType: this.dataForm.warehouseLabelFeeType,
+            warehouseDirectTransferFee: this.dataForm.warehouseDirectTransferFee
+          })
+        })
+        if (!data || data.code !== 0 || !data.registration) {
+          throw new Error((data && data.msg) || '保存费用登记失败')
+        }
+        if (this.visible && this.dataForm.id === saleOrderId) {
+          this.dataForm.warehouseLabelFeeType = data.registration.warehouseLabelFeeType
+          this.dataForm.warehouseDirectTransferFee = data.registration.warehouseDirectTransferFee
+        }
+        this.$emit('refreshDataList')
+        this.$message.success('费用登记已保存')
+      } catch (e) {
+        this.$message.error(e.message || '保存费用登记失败')
+      } finally {
+        this.warehouseFeeRegistrationSaving = false
+      }
     },
     openFullPaymentDialog () {
       this.fullPaymentDialogVisible = true
@@ -4797,7 +4843,7 @@ export default {
       })
     },
     dataFormSubmit () {
-      if (this.contentReadonly) return
+      if (this.contentReadonly || this.warehouseFeeRegistrationSaving) return
       this.$refs.dataForm.validate((valid) => {
         if (!valid) return false
         const itemError = this.validateItemList()
