@@ -18,7 +18,7 @@
             <el-form-item label="销售主体" prop="sellingEntityId">
               <el-select
                 v-model="dataForm.sellingEntityId"
-                :disabled="contentReadonly"
+                :disabled="!sellingEntityCanChoose || detailLoading || saveLoading"
                 filterable
                 style="width: 100%;"
                 placeholder="请选择销售主体"
@@ -1714,8 +1714,9 @@
     <span slot="footer" class="dialog-footer">
       <el-button @click="visible = false">取消</el-button>
       <el-button
-        v-if="!contentReadonly"
+        v-if="!contentReadonly || sellingEntityCanChoose"
         type="primary"
+        :disabled="detailLoading || (contentReadonly && !sellingEntityChanged)"
         :loading="saveLoading"
         @click="dataFormSubmit()">
         保存
@@ -2191,6 +2192,12 @@ export default {
     }
   },
   computed: {
+    sellingEntityCanChoose () {
+      return !this.readonly && (!this.dataForm.id || this.isAuth('erp:tradeorder:update'))
+    },
+    sellingEntityChanged () {
+      return !!this.dataForm.id && String(this.dataForm.sellingEntityId || '') !== String(this.dataForm._savedSellingEntityId || '')
+    },
     dialogTitle () {
       if (this.readonly) return '销售单详情'
       if (this.dataForm.id && this.isFuturesSale && !this.futuresEditBlocked) return '修改期货销售单'
@@ -2787,20 +2794,20 @@ export default {
       this.dataForm = this.defaultForm()
       this.secondaryPartnerList = []
       this.detailLoading = true
-      Promise.all([this.loadBaseOptions(), this.fetchDetail(id)]).finally(() => {
+      Promise.all([this.loadBaseOptions(!id), this.fetchDetail(id)]).finally(() => {
         this.detailLoading = false
       })
     },
-    loadBaseOptions () {
-      return Promise.all([this.loadInternalEntities(), this.loadSecondaryPartners(), this.loadWarehouses(), this.loadProductList(), this.remoteSearchSalespersons('')])
+    loadBaseOptions (isNew) {
+      return Promise.all([this.loadInternalEntities(isNew), this.loadSecondaryPartners(), this.loadWarehouses(), this.loadProductList(), this.remoteSearchSalespersons('')])
     },
-    loadInternalEntities () {
+    loadInternalEntities (isNew) {
       return this.$http({
         url: this.$http.adornUrl('/erp/internalentity/select'),
         method: 'get'
       }).then(({ data }) => {
         this.internalEntityList = (data && data.list) || []
-        if (!this.dataForm.sellingEntityId) {
+        if (isNew && !this.dataForm.id && !this.dataForm.sellingEntityId) {
           const defaultEntity = this.internalEntityList.find(item => Number(item.defaultFlag) === 1) || this.internalEntityList[0]
           if (defaultEntity) {
             this.dataForm.sellingEntityId = defaultEntity.id
@@ -3194,6 +3201,7 @@ export default {
       const source = form || {}
       const previousActiveOutboundBatchId = this.activeOutboundBatchId
       const result = Object.assign(this.defaultForm(), source)
+      result._savedSellingEntityId = source.sellingEntityId == null ? null : String(source.sellingEntityId)
       if (source.id != null) {
         result.warehouseLabelFeeType = source.warehouseLabelFeeType == null ? null : source.warehouseLabelFeeType
         result.warehouseDirectTransferFee = source.warehouseDirectTransferFee == null ? null : source.warehouseDirectTransferFee
@@ -3276,6 +3284,7 @@ export default {
       if (!result.itemList.length && result.saleType !== 'SPOT') {
         result.itemList = [this.defaultItemRow()]
       }
+      if (result.id) result._savedSaleDraftKey = this.editableSaleDraftKey(result)
       return result
     },
     normalizeOutboundReceipt (receipt) {
@@ -4762,11 +4771,11 @@ export default {
       }
       return ''
     },
-    buildSubmitData () {
-      return Object.assign({}, this.dataForm, {
-        sourcePresaleOrderId: this.dataForm.sourcePresaleOrderId || null,
-        sourcePresaleOrderNo: this.dataForm.sourcePresaleOrderNo || null,
-        sourceAllocationList: (this.dataForm.sourceAllocationList || []).map((item, index) => ({
+    buildSubmitData (form = this.dataForm) {
+      const draft = Object.assign({}, form, {
+        sourcePresaleOrderId: form.sourcePresaleOrderId || null,
+        sourcePresaleOrderNo: form.sourcePresaleOrderNo || null,
+        sourceAllocationList: (form.sourceAllocationList || []).map((item, index) => ({
           id: item.id,
           lineNo: index + 1,
           productId: item.productId,
@@ -4784,10 +4793,10 @@ export default {
           confirmItemId: item.confirmItemId || null,
           sourceStage: item.sourceStage
         })),
-        itemList: (this.dataForm.itemList || []).map((item, index) => ({
+        itemList: (form.itemList || []).map((item, index) => ({
           id: item.id,
           lineNo: index + 1,
-          saleType: this.dataForm.saleType,
+          saleType: form.saleType,
           productId: item.productId,
           productCode: item.productCode,
           productName: item.productName,
@@ -4800,15 +4809,15 @@ export default {
           contractQuantityKg: item.contractQuantityKg,
           contractFactoryNo: item.contractFactoryNo,
           contractPortCold: item.contractPortCold,
-          sourcePresaleOrderId: this.dataForm.sourcePresaleOrderId || null,
-          sourcePresaleOrderNo: this.dataForm.sourcePresaleOrderNo || null,
+          sourcePresaleOrderId: form.sourcePresaleOrderId || null,
+          sourcePresaleOrderNo: form.sourcePresaleOrderNo || null,
           sourcePresaleOrderItemId: item.sourcePresaleOrderItemId || null,
           remark: item.remark
         })),
-        allocationItemList: (this.dataForm.allocationItemList || []).map((item, index) => ({
+        allocationItemList: (form.allocationItemList || []).map((item, index) => ({
           id: item.id,
           lineNo: index + 1,
-          saleType: this.dataForm.saleType,
+          saleType: form.saleType,
           productId: item.productId,
           productCode: item.productCode,
           productName: item.productName,
@@ -4841,9 +4850,68 @@ export default {
           remark: item.remark
         }))
       })
+      delete draft._savedSaleDraftKey
+      return draft
     },
-    dataFormSubmit () {
-      if (this.contentReadonly || this.warehouseFeeRegistrationSaving) return
+    editableSaleDraftKey (form) {
+      const draft = this.buildSubmitData(form)
+      return JSON.stringify([
+        draft.secondaryPartnerId, draft.salespersonId, draft.contractNo, draft.contractSignDate, draft.remark,
+        draft.paymentMode, draft.warehouseLabelFeeType, draft.warehouseDirectTransferFee,
+        draft.sourcePresaleOrderId, draft.sourcePresaleOrderNo, draft.sourceAllocationList, draft.itemList, draft.allocationItemList
+      ])
+    },
+    async persistSaleDraft (order) {
+      const draft = this.dataForm
+      const created = !draft.id
+      const changeEntity = this.sellingEntityChanged
+      const path = changeEntity ? '/erp/saleorder/selling-entity/update' : (created ? '/erp/saleorder/save' : '/erp/saleorder/update')
+      const payload = changeEntity ? {
+        saleOrderId: draft.id,
+        expectedSellingEntityId: draft._savedSellingEntityId,
+        sellingEntityId: draft.sellingEntityId,
+        order
+      } : order
+      const save = async (body) => {
+        const { data } = await this.withGlobalLoading(this.$http({
+          url: this.$http.adornUrl(path),
+          method: 'post',
+          data: this.$http.adornData(body)
+        }))
+        if (!data || data.code !== 0) throw new Error((data && data.msg) || '保存失败')
+        return data
+      }
+      this.saveLoading = true
+      try {
+        const result = await save(payload)
+        if (changeEntity && result.confirmationRequired) {
+          await this.$confirm('此销售单已有合同、收款、出库或开票记录。更换销售主体不会改写历史单据，也不会切换已选合同模板。确认继续保存？', '更换销售主体', {
+            confirmButtonText: '确认保存',
+            cancelButtonText: '取消',
+            type: 'warning'
+          })
+          if (!this.visible || this.dataForm !== draft) return
+          await save(Object.assign({}, payload, { confirmed: true }))
+        }
+        this.$message.success(changeEntity ? '销售主体已保存' : '保存成功')
+        if (this.dataForm === draft) this.visible = false
+        this.$emit('refreshDataList', { created })
+      } catch (e) {
+        if (e !== 'cancel' && e !== 'close') this.$message.error(e.message || '保存失败')
+      } finally {
+        this.saveLoading = false
+      }
+    },
+    async dataFormSubmit () {
+      if (this.readonly || this.detailLoading || this.saveLoading || this.warehouseFeeRegistrationSaving) return
+      if (this.sellingEntityChanged) {
+        if (!this.sellingEntityCanChoose) return
+        if (!this.dataForm.sellingEntityId) return this.$message.error('请选择销售主体')
+        if (this.contentReadonly || this.editableSaleDraftKey(this.dataForm) === this.dataForm._savedSaleDraftKey) {
+          return this.persistSaleDraft(null)
+        }
+      }
+      if (this.contentReadonly) return
       this.$refs.dataForm.validate((valid) => {
         if (!valid) return false
         const itemError = this.validateItemList()
@@ -4851,26 +4919,7 @@ export default {
           this.$message.error(itemError)
           return false
         }
-        const submit = () => {
-          const isCreate = !this.dataForm.id
-          this.saveLoading = true
-          this.withGlobalLoading(this.$http({
-            url: this.$http.adornUrl(this.dataForm.id ? '/erp/saleorder/update' : '/erp/saleorder/save'),
-            method: 'post',
-            data: this.$http.adornData(this.buildSubmitData())
-          })).then(({ data }) => {
-            if (data && data.code === 0) {
-              this.$message.success('保存成功')
-              this.visible = false
-              this.$emit('refreshDataList', { created: isCreate })
-            } else {
-              this.$message.error((data && data.msg) || '保存失败')
-            }
-            this.saveLoading = false
-          }).catch(() => {
-            this.saveLoading = false
-          })
-        }
+        const submit = () => this.persistSaleDraft(this.buildSubmitData())
         const hasZeroSalePrice = (this.dataForm.itemList || []).some(item => {
           return this.salePriceProvided(item.salePriceKg) && Number(item.salePriceKg) === 0
         })
