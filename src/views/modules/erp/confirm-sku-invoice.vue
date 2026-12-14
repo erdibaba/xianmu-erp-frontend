@@ -43,6 +43,9 @@
       <el-table-column prop="actualOutboundWeight" label="实际出库重量（KG）" width="146" align="right">
         <template slot-scope="s">{{ s.row.actualOutboundWeight == null ? '待核对' : s.row.actualOutboundWeight }}</template>
       </el-table-column>
+      <el-table-column prop="redemptionWeight" label="赎回重量（KG）" width="125" align="right">
+        <template slot-scope="s">{{ s.row.redemptionWeight == null ? '待核对' : s.row.redemptionWeight }}</template>
+      </el-table-column>
       <el-table-column prop="weightDifference" label="差异重量（KG）" width="135" align="right">
         <template slot="header">
           <el-tooltip content="差异重量 = 首融实际出库重量 + 已确认首融赎回重量 − 采购重量" placement="top">
