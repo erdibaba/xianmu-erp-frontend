@@ -6,6 +6,10 @@
       <el-form-item>
         <el-input v-model="queryForm.keyword" clearable placeholder="批次号/销售单号/确认函/资方销售订单合同号/客户/货权" @keyup.enter.native="searchHandle"></el-input>
       </el-form-item>
+      <el-form-item label="银行流水号">
+        <el-input v-model.trim="queryForm.bankSerialNo" clearable maxlength="128" placeholder="输入完整银行流水号"
+          @keyup.enter.native="searchHandle"></el-input>
+      </el-form-item>
       <el-form-item>
         <el-select v-model="queryForm.workflowStatus" clearable placeholder="对账状态">
           <el-option label="待对账" :value="0"></el-option>
@@ -476,7 +480,7 @@ export default {
   data () {
     return {
       bulkVisible: false,
-      queryForm: { keyword: '', workflowStatus: '', outboundDateRange: [], ownershipName: '' },
+      queryForm: { keyword: '', bankSerialNo: '', workflowStatus: '', outboundDateRange: [], ownershipName: '' },
       dataList: [],
       dataListLoading: false,
       listRequestSequence: 0,
@@ -839,6 +843,7 @@ export default {
         url: this.$http.adornUrl('/erp/funder-finance/fee-reconciliation/list'),
         method: 'get',
         params: this.$http.adornParams(Object.assign({}, this.buildQueryParams(), {
+          bankSerialNo: this.queryForm.bankSerialNo,
           page: this.pageIndex,
           limit: this.pageSize,
           includeSaleAmount: true
@@ -860,7 +865,7 @@ export default {
       })
     },
     resetQuery () {
-      this.queryForm = { keyword: '', workflowStatus: '', outboundDateRange: [], ownershipName: '' }
+      this.queryForm = { keyword: '', bankSerialNo: '', workflowStatus: '', outboundDateRange: [], ownershipName: '' }
       this.pageIndex = 1
       this.getDataList()
     },
