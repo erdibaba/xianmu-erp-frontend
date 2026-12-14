@@ -354,7 +354,7 @@
                     </el-col>
                     <el-col :span="8">
                       <el-form-item :label="confirmTotalAmountLabel" prop="totalAmount">
-                        <el-input v-model.number="dataForm.confirmInfo.totalAmount" :disabled="readonly"></el-input>
+                        <el-input v-model="dataForm.confirmInfo.totalAmount" inputmode="decimal" :disabled="readonly"></el-input>
                       </el-form-item>
                     </el-col>
                     <el-col :span="8">
@@ -894,6 +894,7 @@
 <script>
 import { formatPackingBatchWeight, packingBatchWeightWarning } from './packing-batch-weight'
 import PresaleUploadDialog from './presale-upload-dialog'
+import { confirmTotalAmountError, normalizeConfirmTotalAmount } from './confirm-total-amount'
 
 function defaultEstimateItem () {
   return {
@@ -1152,7 +1153,15 @@ export default {
           { required: true, message: '请选择预计到港时间', trigger: 'change' }
         ],
         totalAmount: [
-          { required: true, message: '请输入总金额', trigger: 'blur' }
+          {
+            required: true,
+            trigger: 'blur',
+            validator: (rule, value, callback) => {
+              const error = confirmTotalAmountError(value)
+              if (error) callback(new Error(error))
+              else callback()
+            }
+          }
         ]
       },
       packingRules: {
@@ -1281,8 +1290,10 @@ export default {
       return `总值(含税${rates.length ? rates.join('%/') + '%' : '9%'})`
     },
     confirmAmountDiff () {
+      const amount = normalizeConfirmTotalAmount(this.dataForm.confirmInfo.totalAmount)
+      if (amount === null) return false
       const totalCents = Math.round(this.confirmLineTotalInclTax * 100)
-      const amountCents = Math.round(this.toNumber(this.dataForm.confirmInfo.totalAmount) * 100)
+      const amountCents = Math.round(Number(amount) * 100)
       return totalCents !== amountCents
     },
     packingTotalBoxes () {
@@ -2352,6 +2363,15 @@ export default {
       }
       if (!payload.confirmInfo || !this.hasConfirmData) {
         payload.confirmInfo = null
+      } else {
+        const amount = normalizeConfirmTotalAmount(payload.confirmInfo.totalAmount)
+        if (amount === null) {
+          this.activeTab = 'confirm'
+          this.$message.error(confirmTotalAmountError(payload.confirmInfo.totalAmount))
+          return
+        }
+        // Send decimal text so the value is not rounded by a JavaScript number conversion.
+        payload.confirmInfo.totalAmount = amount
       }
       if (!payload.packingInfo || !this.hasPackingData) {
         payload.packingInfo = null
