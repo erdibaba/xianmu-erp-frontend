@@ -19,7 +19,7 @@
         <el-button @click="lookup">按票号查登记</el-button>
       </el-form-item>
     </el-form>
-    <p class="invoice-note">只显示首融货物已全部确认赎回或直接完成出库的 SKU。箱数、重量和采购金额按原采购口径展示。</p>
+    <p class="invoice-note">只显示首融货物已全部确认赎回或直接完成出库的 SKU。采购箱数、采购重量和采购金额沿用原采购口径。</p>
     <div v-if="canRegister" class="invoice-selection">
       <el-button type="primary" size="small" :disabled="!chosen.length" @click="openEditor()">登记发票（{{ chosen.length }}）</el-button>
       <span v-if="chosen.length">{{ chosen[0].funderName }} · 仅能合开同一首次资方的 SKU</span>
@@ -38,8 +38,18 @@
       <el-table-column prop="productName" label="产品名称" min-width="140" show-overflow-tooltip></el-table-column>
       <el-table-column prop="marketCirculationName" label="市场流通名称" min-width="140" show-overflow-tooltip></el-table-column>
       <el-table-column prop="purchasePrice" label="采购价" width="112" align="right"></el-table-column>
-      <el-table-column prop="boxes" label="箱数" width="95" align="right"></el-table-column>
-      <el-table-column prop="weight" label="重量（KG）" width="112" align="right"></el-table-column>
+      <el-table-column prop="boxes" label="采购箱数" width="95" align="right"></el-table-column>
+      <el-table-column prop="weight" label="采购重量（KG）" width="125" align="right"></el-table-column>
+      <el-table-column prop="actualOutboundWeight" label="实际出库重量（KG）" width="146" align="right">
+        <template slot-scope="s">{{ s.row.actualOutboundWeight == null ? '待核对' : s.row.actualOutboundWeight }}</template>
+      </el-table-column>
+      <el-table-column prop="weightDifference" label="差异重量（KG）" width="135" align="right">
+        <template slot="header">
+          <el-tooltip content="差异重量 = 首融实际出库重量 + 已确认首融赎回重量 − 采购重量" placement="top">
+            <span>差异重量（KG） <i class="el-icon-info" aria-hidden="true"></i></span>
+          </el-tooltip>
+        </template>
+      </el-table-column>
       <el-table-column label="采购金额（元）" width="130" align="right"><template slot-scope="s">{{ moneyText(s.row.purchaseAmount) }}</template></el-table-column>
       <el-table-column label="发票状态" width="100">
         <template slot-scope="s">
