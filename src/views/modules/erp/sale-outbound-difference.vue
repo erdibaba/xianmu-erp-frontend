@@ -16,7 +16,14 @@
     </div>
     <el-dialog title="整单多退少补及差价水单" :visible.sync="dialog" append-to-body width="min(1100px, 95vw)" :close-on-click-modal="false">
       <section v-loading="busy">
-        <p class="difference-tip">抄码按应出重量 × 1.03，不抄码按原应出重量。实际出库重量不加重，结清只看整单净额。</p>
+        <div v-if="view.contractAmount != null" class="difference-tip">
+          原销售合同金额 ¥{{ money(view.contractAmount) }} − 已完成批次实际货款 ¥{{ money(view.actualGoodsAmount) }}。
+          批次货款不扣定金，不含利息和库费；合同已含抄码加重，不再重复加重。
+        </div>
+        <p v-else-if="view.lines && view.lines.length" class="difference-tip">历史结清口径：按抄码后的应出重量与实际出库重量之差验算。</p>
+        <el-alert v-if="view.receivedDifference != null && Number(view.receivedDifference) !== 0"
+          :title="'已登记收款 ¥' + money(view.receivedGoodsAmount) + ' 与合同金额差 ¥' + money(view.receivedDifference) + '，请单独核对，不计入本次退补。'"
+          type="warning" :closable="false" show-icon></el-alert>
         <el-alert v-if="view.message" :title="view.message" type="warning" :closable="false" show-icon></el-alert>
         <el-table v-if="view.lines && view.lines.length" :data="view.lines" border size="mini" max-height="570">
           <el-table-column prop="productCode" label="产品编码" min-width="85"></el-table-column>
@@ -26,7 +33,7 @@
           <el-table-column label="计价应出(KG)" min-width="100" align="right"><template slot-scope="s">{{ kg(s.row.settlementWeight) }}</template></el-table-column>
           <el-table-column label="实际出库(KG)" min-width="100" align="right"><template slot-scope="s">{{ kg(s.row.actual) }}</template></el-table-column>
           <el-table-column label="单价" width="84" align="right"><template slot-scope="s">{{ s.row.salePrice }}</template></el-table-column>
-          <el-table-column label="应退/应补(元)" min-width="110" align="right"><template slot-scope="s">{{ money(s.row.amount) }}</template></el-table-column>
+          <el-table-column v-if="view.contractAmount == null" label="应退/应补(元)" min-width="110" align="right"><template slot-scope="s">{{ money(s.row.amount) }}</template></el-table-column>
         </el-table>
         <p v-if="view.amount != null" class="difference-tip">{{ amount === 0 ? '整单无需退补' : (amount > 0 ? '整单应退 ' : '整单应补 ') + money(Math.abs(amount)) + ' 元' }}。正数为应退，负数为应补。</p>
         <p v-if="view.confirmedDifference != null" class="difference-tip">已确认结清金额：{{ money(Math.abs(view.confirmedDifference)) }} 元</p>
@@ -97,7 +104,7 @@ export default {
     },
     load () { return this.request('', { method: 'get', params: this.$http.adornParams({}) }) },
     enableLegacy () {
-      return this.$confirm('仅用于已核实尚未线下退补的历史单。确认启用后，本单按抄码规则重新核算差价。', '启用本单差价结算', { type: 'warning' })
+      return this.$confirm('仅用于已核实尚未线下退补的历史单。确认启用后，按原销售合同金额减实际批次货款重新核算。', '启用本单差价结算', { type: 'warning' })
         .then(async () => {
           if (await this.request('/enable?unpaidConfirmed=true', { method: 'post' })) this.open()
         }, () => {})
